@@ -22,7 +22,19 @@ func New(store *config.Store, client *hc.Client, version string) (*mcp.Server, e
 
 	s := mcp.NewServer(&mcp.Implementation{Name: "hc-mcp", Version: version}, nil)
 	t := &tools{store: store, hc: client}
-	mcp.AddTool(s, &mcp.Tool{Name: cfg.Tools.Prefix + "machines", Description: machinesDescription}, t.machines)
+	p := cfg.Tools.Prefix
+
+	mcp.AddTool(s, &mcp.Tool{Name: p + "machines", Description: machinesDescription}, t.machines)
+	mcp.AddTool(s, &mcp.Tool{Name: p + "run", Description: runDescription}, t.run)
+	mcp.AddTool(s, &mcp.Tool{Name: p + "ls", Description: lsDescription}, t.ls)
+	mcp.AddTool(s, &mcp.Tool{Name: p + "get", Description: getDescription}, t.get)
+	mcp.AddTool(s, &mcp.Tool{Name: p + "read", Description: readDescription}, t.read)
+	mcp.AddTool(s, &mcp.Tool{Name: p + "wait", Description: waitDescription}, t.wait)
+	mcp.AddTool(s, &mcp.Tool{Name: p + "send", Description: sendDescription}, t.send)
+	mcp.AddTool(s, &mcp.Tool{Name: p + "keys", Description: keysDescription}, t.keys)
+	mcp.AddTool(s, &mcp.Tool{Name: p + "interrupt", Description: interruptDescription}, t.interrupt)
+	mcp.AddTool(s, &mcp.Tool{Name: p + "kill", Description: killDescription}, t.kill)
+	mcp.AddTool(s, &mcp.Tool{Name: p + "rm", Description: rmDescription}, t.rm)
 
 	return s, nil
 }

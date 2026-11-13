@@ -13,9 +13,9 @@ import (
 const machinesDescription = "List the machines this server may reach and what is allowed on each. Call it before other tools."
 
 type machinesResult struct {
+	notice
 	Prefer            string         `json:"prefer" jsonschema:"start a new terminal per command (new) or reuse an existing one (reuse)"`
 	AllowWithoutSpace bool           `json:"allow_without_space" jsonschema:"whether run may start terminals that herdr-app does not show"`
-	Warning           string         `json:"warning,omitempty" jsonschema:"set when the configuration file is broken and the last good one is in use"`
 	Machines          []machineEntry `json:"machines" jsonschema:"the machines that may be reached, local first"`
 }
 
@@ -32,18 +32,16 @@ type machineEntry struct {
 }
 
 func (t *tools) machines(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, machinesResult, error) {
-	cfg, warn := t.store.Current()
-	if cfg == nil {
-		return nil, machinesResult{}, warn
+	cfg, n, err := t.config()
+	if err != nil {
+		return nil, machinesResult{}, err
 	}
 
 	out := machinesResult{
+		notice:            n,
 		Prefer:            cfg.Run.Prefer,
 		AllowWithoutSpace: cfg.AllowWithoutSpace,
 		Machines:          []machineEntry{},
-	}
-	if warn != nil {
-		out.Warning = warn.Error()
 	}
 
 	if p := cfg.Policy(""); p.Allowed {

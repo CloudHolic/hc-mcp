@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-var windowsAbs = regexp.MustCompile(`^([A-Za-z]:[\\/]|\\\\`)
+var windowsAbs = regexp.MustCompile(`^([A-Za-z]:[\\/]|\\\\)`)
 
 // CheckCwd reports whether cwd_roots allow running in cwd.
 func (p Policy) CheckCwd(cwd string) error {
