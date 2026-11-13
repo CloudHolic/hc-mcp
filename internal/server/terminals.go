@@ -3,6 +3,8 @@ package server
 import (
 	"context"
 	"errors"
+	"strings"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -14,7 +16,7 @@ const (
 	getDescription       = "Show one terminal."
 	readDescription      = "Read a terminal's screen and recent history."
 	waitDescription      = "Wait until a terminal's program finishes, or until it prints the given text."
-	sendDescription      = "Type text into a terminal and press Enter."
+	sendDescription      = "Type text into a terminal and press Enter. With until, also wait for the line the command prints when it ends, and return its output."
 	keysDescription      = "Press named keys in a terminal, such as enter, esc, up or ctrl+c."
 	interruptDescription = "Press the stop key in a terminal and report what happened."
 	killDescription      = "End the program in a terminal."
@@ -53,7 +55,7 @@ type readResult struct {
 type waitInput struct {
 	terminalInput
 	Timeout *float64 `json:"timeout,omitempty" jsonschema:"seconds before returning while it still runs (default wait.default_seconds)"`
-	Output  *string  `json:"output,omitempty" jsonschema:"return once the terminal prints this text; use it after send to a shell"`
+	Output  *string  `json:"output,omitempty" jsonschema:"return once the terminal prints this text after the wait starts; to catch the end of a command sent to a shell, use send with until instead"`
 }
 
 type waitResult struct {
@@ -66,7 +68,17 @@ type waitResult struct {
 
 type sendInput struct {
 	terminalInput
-	Text string `json:"text" jsonschema:"pasted, then submitted with Enter"`
+	Text    string   `json:"text" jsonschema:"pasted, then submitted with Enter"`
+	Until   *string  `json:"until,omitempty" jsonschema:"then wait for a new screen line starting with this marker, which the command prints when it ends (such as text 'make; echo DONE-7f3 $?' with until 'DONE-7f3'); use a new marker for every command"`
+	Timeout *float64 `json:"timeout,omitempty" jsonschema:"seconds to wait for until (default wait.default_seconds)"`
+}
+
+type sendResult struct {
+	notice
+	Ended     *bool  `json:"ended,omitempty" jsonschema:"with until: whether the marker line appeared before the timeout"`
+	Line      string `json:"line,omitempty" jsonschema:"with until: the marker line"`
+	Output    string `json:"output,omitempty" jsonschema:"with until: the screen lines before the marker line, or the last ones at the timeout"`
+	Truncated bool   `json:"truncated,omitempty" jsonschema:"earlier lines were cut; use read for more"`
 }
 
 type keysInput struct {
@@ -172,17 +184,46 @@ func (t *tools) wait(ctx context.Context, _ *mcp.CallToolRequest, in waitInput) 
 	return nil, waitResult{n, res.Ended, res.Reason, res.ExitCode, res.Status}, nil
 }
 
-func (t *tools) send(ctx context.Context, _ *mcp.CallToolRequest, in sendInput) (*mcp.CallToolResult, notice, error) {
+func (t *tools) send(ctx context.Context, _ *mcp.CallToolRequest, in sendInput) (*mcp.CallToolResult, sendResult, error) {
 	if in.Text == "" {
-		return nil, notice{}, errors.New("text must not be empty")
+		return nil, sendResult{}, errors.New("text must not be empty")
 	}
 
-	_, n, term, err := t.open(ctx, in.Terminal, inputAccess)
+	marker := strings.TrimSpace(deref(in.Until))
+	if in.Until != nil && marker == "" {
+		return nil, sendResult{}, errors.New("until must not be empty")
+	}
+
+	if in.Timeout != nil && *in.Timeout <= 0 {
+		return nil, sendResult{}, errors.New("timeout must be positive")
+	}
+
+	cfg, n, term, err := t.open(ctx, in.Terminal, inputAccess)
 	if err != nil {
-		return nil, notice{}, err
+		return nil, sendResult{}, err
 	}
 
-	return nil, n, t.hc.Send(ctx, term.Address, in.Text)
+	if in.Until == nil {
+		return nil, sendResult{notice: n}, t.hc.Send(ctx, term.Address, in.Text)
+	}
+
+	p := cfg.Policy(hc.MachineOf(term.Address))
+	if err := readAccess.require(cfg, p.Permissions, term); err != nil {
+		return nil, sendResult{}, err
+	}
+
+	timeout := float64(cfg.Wait.DefaultSeconds)
+	if in.Timeout != nil {
+		timeout = *in.Timeout
+	}
+
+	out, err := t.sendUntil(ctx, term.Address, in.Text, marker, time.Duration(timeout*float64(time.Second)), cfg.Run.TailLines)
+	if err != nil {
+		return nil, sendResult{}, err
+	}
+
+	out.notice = n
+	return nil, out, nil
 }
 
 func (t *tools) keys(ctx context.Context, _ *mcp.CallToolRequest, in keysInput) (*mcp.CallToolResult, notice, error) {

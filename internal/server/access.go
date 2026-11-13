@@ -121,17 +121,25 @@ func (t *tools) open(ctx context.Context, ref string, a access) (*config.Config,
 		return nil, n, hc.Terminal{}, err
 	}
 
-	own := owned(cfg, term)
-	if !a.allows(p.Permissions, own) {
-		whose := "other terminals"
-		if own {
-			whose = "terminals this server started"
-		}
-
-		return nil, n, hc.Terminal{}, denied("%s is not allowed on %s on %s", a.action, whose, machineLabel(machine))
+	if err := a.require(cfg, p.Permissions, term); err != nil {
+		return nil, n, hc.Terminal{}, err
 	}
 
 	return cfg, n, term, nil
+}
+
+func (a access) require(cfg *config.Config, p config.Permissions, term hc.Terminal) error {
+	own := owned(cfg, term)
+	if a.allows(p, own) {
+		return nil
+	}
+
+	whose := "other terminals"
+	if own {
+		whose = "terminals this server started"
+	}
+
+	return denied("%s is not allowed on %s on %s", a.action, whose, machineLabel(hc.MachineOf(term.Address)))
 }
 
 type terminalEntry struct {
