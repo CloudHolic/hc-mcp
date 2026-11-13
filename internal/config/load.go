@@ -62,6 +62,7 @@ func validate(c *Config) error {
 		oneOf("log.on_failure", c.Log.OnFailure, "warn", "deny"),
 		machineNames("machines.allow", c.Machines.Allow),
 		oneOf("defaults.cwd_roots_empty", c.Defaults.CwdRootsEmpty, "allow", "deny"),
+		absoluteDirs("defaults.cwd_roots", c.Defaults.CwdRoots),
 		between("defaults.exec_timeout_seconds", c.Defaults.ExecTimeoutSeconds, 1, 600),
 		validateOverride("local_machine", c.LocalMachine),
 	}
@@ -91,6 +92,12 @@ func validateOverride(key string, o MachineOverride) error {
 		}
 	}
 
+	if o.CwdRoots != nil {
+		if err := absoluteDirs(key+".cwd_roots", *o.CwdRoots); err != nil {
+			return err
+		}
+	}
+
 	if o.ExecTimeoutSeconds != nil {
 		return between(key+".exec_timeout_seconds", *o.ExecTimeoutSeconds, 1, 600)
 	}
@@ -111,6 +118,16 @@ func machineNames(key string, names []string) error {
 		}
 
 		seen[n] = true
+	}
+
+	return nil
+}
+
+func absoluteDirs(key string, roots []string) error {
+	for _, r := range roots {
+		if _, ok := absDir(r); !ok {
+			return fmt.Errorf("%s: %q is not an absolute path", key, r)
+		}
 	}
 
 	return nil

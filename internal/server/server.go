@@ -20,10 +20,7 @@ func New(store *config.Store, client *hc.Client, version string) (*mcp.Server, e
 		return nil, err
 	}
 
-	s := mcp.NewServer(
-		&mcp.Implementation{Name: "hc-mcp", Version: version},
-		&mcp.ServerOptions{HasTools: true},
-	)
+	s := mcp.NewServer(&mcp.Implementation{Name: "hc-mcp", Version: version}, nil)
 	t := &tools{store: store, hc: client}
 	mcp.AddTool(s, &mcp.Tool{Name: cfg.Tools.Prefix + "machines", Description: machinesDescription}, t.machines)
 
