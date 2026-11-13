@@ -8,12 +8,16 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"os/exec"
 	"os/signal"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/CloudHolic/hc-mcp/internal/config"
+	"github.com/CloudHolic/hc-mcp/internal/hc"
 	"github.com/CloudHolic/hc-mcp/internal/herdrapp"
+	"github.com/CloudHolic/hc-mcp/internal/server"
 )
 
 var version = "dev"
@@ -27,6 +31,7 @@ func main() {
 
 func run() error {
 	configPath := flag.String("config", "", "configuration file (default ~/.config/hc-mcp/config.json)")
+	hcPath := flag.String("hc", "hc", "path to the hc executable")
 	flag.Parse()
 
 	home, err := herdrapp.Home()
@@ -42,24 +47,39 @@ func run() error {
 		return fmt.Errorf("herdr-app is not installed (looked for %s)", home)
 	}
 
+	bin, err := exec.LookPath(*hcPath)
+	if err != nil {
+		return fmt.Errorf("hc not found(%v); pass its path with --hc", err)
+	}
+
 	path, explicit := *configPath, *configPath != ""
 	if !explicit {
 		if path, err = config.DefaultPath(); err != nil {
 			return err
 		}
 	}
-	if _, err := config.Open(path, explicit); err != nil {
+
+	store, err := config.Open(path, explicit)
+	if err != nil {
 		return err
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 
-	server := mcp.NewServer(
-		&mcp.Implementation{Name: "hc-mcp", Version: version},
-		&mcp.ServerOptions{HasTools: true},
-	)
-	if err := server.Run(ctx, &mcp.StdioTransport{}); err != nil && !errors.Is(err, context.Canceled) {
+	client := hc.New(bin)
+	helloCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	_, err = client.Hello(helloCtx)
+	cancel()
+	if err != nil {
+		return fmt.Errorf("cannot reach hc: %w", err)
+	}
+
+	srv, err := server.New(store, client, version)
+	if err != nil {
+		return err
+	}
+	if err := srv.Run(ctx, &mcp.StdioTransport{}); err != nil && !errors.Is(err, context.Canceled) {
 		return err
 	}
 
