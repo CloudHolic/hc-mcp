@@ -11,12 +11,14 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 )
 
 var utf8BOM = []byte{0xEF, 0xBB, 0xBF}
 
 var (
-	docName    = regexp.MustCompile(`^[a-z0-9_-]{1,32}$`)
+	docName    = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,31}$`)
+	terminalID = regexp.MustCompile(`^t[0-9]+$`)
 	namePrefix = regexp.MustCompile(`^[a-z0-9_-]{0,16}$`)
 	toolPrefix = regexp.MustCompile(`^[A-Za-z0-9_-]{0,16}$`)
 	ownerValue = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
@@ -41,6 +43,12 @@ func Parse(data []byte) (*Config, error) {
 		return nil, err
 	}
 
+	loc, err := location(c.TimeZone)
+	if err != nil {
+		return nil, err
+	}
+
+	c.loc = loc
 	return c, nil
 }
 
@@ -59,10 +67,12 @@ func validate(c *Config) error {
 		atLeast("wait.default_seconds", c.Wait.DefaultSeconds, 1),
 		atLeast("read.default_lines", c.Read.DefaultLines, 0),
 		atLeast("file_read.default_lines", c.FileRead.DefaultLines, 1),
-		matches("log.doc", c.Log.Doc, docName),
+		logDoc(c.Log.Doc),
 		atLeast("log.size", c.Log.Size, 1),
 		atLeast("log.summary_chars", c.Log.SummaryChars, 1),
 		oneOf("log.on_failure", c.Log.OnFailure, "warn", "deny"),
+		atLeast("log.files.max_bytes", c.Log.Files.MaxBytes, 1024),
+		atLeast("log.files.retention_days", c.Log.Files.RetentionDays, 1),
 		machineNames("machines.allow", c.Machines.Allow),
 		oneOf("defaults.cwd_roots_empty", c.Defaults.CwdRootsEmpty, "allow", "deny"),
 		absoluteDirs("defaults.cwd_roots", c.Defaults.CwdRoots),
@@ -110,6 +120,18 @@ func validateOverride(key string, o MachineOverride) error {
 
 	if o.ExecTimeoutSeconds != nil {
 		return between(key+".exec_timeout_seconds", *o.ExecTimeoutSeconds, 1, 600)
+	}
+
+	return nil
+}
+
+func logDoc(v string) error {
+	if err := matches("log.doc", v, docName); err != nil {
+		return err
+	}
+
+	if terminalID.MatchString(v) {
+		return fmt.Errorf("log.doc: %q is shaped like a terminal id", v)
 	}
 
 	return nil
@@ -194,4 +216,17 @@ func between(key string, v, low, high int) error {
 	}
 
 	return fmt.Errorf("%s: must be between %d and %d, got %d", key, low, high, v)
+}
+
+func location(name string) (*time.Location, error) {
+	if name == "" {
+		return nil, errors.New("time_zone: must not be empty")
+	}
+
+	loc, err := time.LoadLocation(name)
+	if err != nil {
+		return nil, fmt.Errorf("time_zone: %w", err)
+	}
+
+	return loc, nil
 }

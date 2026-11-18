@@ -168,7 +168,7 @@ func terminalView(cfg *config.Config, term hc.Terminal) terminalEntry {
 		State:    term.State,
 		ExitCode: term.ExitCode,
 		Reason:   term.Reason,
-		Started:  timestamp(term.CreatedMs),
+		Started:  timestamp(term.CreatedMs, cfg.Location()),
 		Command:  nonNil(term.Argv),
 	}
 
@@ -177,7 +177,7 @@ func terminalView(cfg *config.Config, term hc.Terminal) terminalEntry {
 	}
 
 	if term.FinishedMs != nil {
-		f := timestamp(*term.FinishedMs)
+		f := timestamp(*term.FinishedMs, cfg.Location())
 		e.Finished = &f
 	}
 
@@ -188,6 +188,6 @@ func terminalView(cfg *config.Config, term hc.Terminal) terminalEntry {
 	return e
 }
 
-func timestamp(ms int64) string {
-	return time.UnixMilli(ms).UTC().Format(time.RFC3339)
+func timestamp(ms int64, loc *time.Location) string {
+	return time.UnixMilli(ms).In(loc).Format(time.RFC3339)
 }

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"time"
 )
 
 // Config is the whole hc-mcp configuration file.
@@ -12,6 +13,7 @@ type Config struct {
 	Owner             string                     `json:"owner"`
 	NamePrefix        string                     `json:"name_prefix"`
 	AllowWithoutSpace bool                       `json:"allow_without_space"`
+	TimeZone          string                     `json:"time_zone"`
 	Tools             Tools                      `json:"tools"`
 	Config            ConfigOptions              `json:"config"`
 	Run               Run                        `json:"run"`
@@ -24,6 +26,13 @@ type Config struct {
 	PerMachine        map[string]MachineOverride `json:"per_machine"`
 	LocalMachine      MachineOverride            `json:"local_machine"`
 	Monitor           json.RawMessage            `json:"monitor"`
+
+	loc *time.Location
+}
+
+// Location returns the time zone named by time_zone.
+func (c *Config) Location() *time.Location {
+	return c.loc
 }
 
 // Tools controls which tools are listed and how they are named.
@@ -63,11 +72,19 @@ type FileRead struct {
 
 // Log holds the settings of the activity log.
 type Log struct {
-	Enabled      bool   `json:"enabled"`
-	Doc          string `json:"doc"`
-	Size         int    `json:"size"`
-	SummaryChars int    `json:"summary_chars"`
-	OnFailure    string `json:"on_failure"`
+	Enabled      bool     `json:"enabled"`
+	Doc          string   `json:"doc"`
+	Size         int      `json:"size"`
+	SummaryChars int      `json:"summary_chars"`
+	OnFailure    string   `json:"on_failure"`
+	Files        LogFiles `json:"files"`
+}
+
+// LogFiles holds the settings of the activity log's local file archive.
+type LogFiles struct {
+	Enabled       bool `json:"enabled"`
+	MaxBytes      int  `json:"max_bytes"`
+	RetentionDays int  `json:"retention_days"`
 }
 
 // Machines selects which machines the model may reach.
@@ -162,6 +179,7 @@ func Default() *Config {
 	return &Config{
 		Owner:      "hc-mcp",
 		NamePrefix: "mcp-",
+		TimeZone:   "Local",
 		Tools:      Tools{Expose: "allowed"},
 		Config:     ConfigOptions{OnInvalid: "deny_all"},
 		Run: Run{
@@ -180,6 +198,11 @@ func Default() *Config {
 			Size:         500,
 			SummaryChars: 200,
 			OnFailure:    "warn",
+			Files: LogFiles{
+				Enabled:       true,
+				MaxBytes:      10 << 20,
+				RetentionDays: 30,
+			},
 		},
 		Machines: Machines{Allow: []string{}},
 		Defaults: MachineSettings{
@@ -192,6 +215,7 @@ func Default() *Config {
 			CwdRootsEmpty:      "allow",
 			ExecTimeoutSeconds: 60,
 		},
+		loc: time.Local,
 	}
 }
 

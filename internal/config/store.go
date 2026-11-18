@@ -65,6 +65,15 @@ func (s *Store) Current() (*Config, error) {
 	return cfg, nil
 }
 
+// LastGood returns the last configuration that loaded successfully, whatever on_invalid says.
+// It is never nil once Open has succeeded.
+func (s *Store) LastGood() *Config {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.good
+}
+
 func (s *Store) load() (os.FileInfo, []byte, *Config, error) {
 	f, err := os.Open(s.path)
 	if errors.Is(err, fs.ErrNotExist) && !s.explicit {
