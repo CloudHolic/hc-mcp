@@ -10,18 +10,19 @@ import (
 
 type tools struct {
 	store *config.Store
+	guard config.Guard
 	hc    *hc.Client
 }
 
 // New builds the server. Tool names take the tools.prefix in effect at startup.
-func New(store *config.Store, client *hc.Client, version string) (*mcp.Server, error) {
+func New(store *config.Store, client *hc.Client, guard config.Guard, version string) (*mcp.Server, error) {
 	cfg, err := store.Current()
 	if err != nil {
 		return nil, err
 	}
 
 	s := mcp.NewServer(&mcp.Implementation{Name: "hc-mcp", Version: version}, nil)
-	t := &tools{store: store, hc: client}
+	t := &tools{store: store, guard: guard, hc: client}
 	p := cfg.Tools.Prefix
 
 	mcp.AddTool(s, &mcp.Tool{Name: p + "machines", Description: machinesDescription}, t.machines)
@@ -35,6 +36,10 @@ func New(store *config.Store, client *hc.Client, version string) (*mcp.Server, e
 	mcp.AddTool(s, &mcp.Tool{Name: p + "interrupt", Description: interruptDescription}, t.interrupt)
 	mcp.AddTool(s, &mcp.Tool{Name: p + "kill", Description: killDescription}, t.kill)
 	mcp.AddTool(s, &mcp.Tool{Name: p + "rm", Description: rmDescription}, t.rm)
+	mcp.AddTool(s, &mcp.Tool{Name: p + "exec", Description: execDescription}, t.exec)
+	mcp.AddTool(s, &mcp.Tool{Name: p + "file_read", Description: fileReadDescription}, t.fileRead)
+	mcp.AddTool(s, &mcp.Tool{Name: p + "file_write", Description: fileWriteDescription}, t.fileWrite)
+	mcp.AddTool(s, &mcp.Tool{Name: p + "file_edit", Description: fileEditDescription}, t.fileEdit)
 
 	return s, nil
 }

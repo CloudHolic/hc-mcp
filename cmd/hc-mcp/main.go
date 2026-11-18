@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -52,9 +53,20 @@ func run() error {
 		return fmt.Errorf("hc not found(%v); pass its path with --hc", err)
 	}
 
-	path, explicit := *configPath, *configPath != ""
-	if !explicit {
-		if path, err = config.DefaultPath(); err != nil {
+	path, err := config.DefaultPath()
+	if err != nil {
+		return err
+	}
+
+	// The guard recognizes this directory by identity, which needs it to exist.
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+
+	explicit := *configPath != ""
+	if explicit {
+		if path, err = filepath.Abs(*configPath); err != nil {
 			return err
 		}
 	}
@@ -75,7 +87,7 @@ func run() error {
 		return fmt.Errorf("cannot reach hc: %w", err)
 	}
 
-	srv, err := server.New(store, client, version)
+	srv, err := server.New(store, client, config.Guard{Dir: dir, File: path}, version)
 	if err != nil {
 		return err
 	}
