@@ -2,12 +2,16 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/CloudHolic/hc-mcp/internal/config"
 	"github.com/CloudHolic/hc-mcp/internal/hc"
 )
+
+// errDenied marks a call refused by the configuration, so that the activity log can tell it from a failure.
+var errDenied = errors.New("denied")
 
 // notice carries a configuration warning into every result.
 type notice struct {
@@ -36,7 +40,7 @@ func (t *tools) config() (*config.Config, notice, error) {
 }
 
 func denied(format string, args ...any) error {
-	return fmt.Errorf("denied: "+format+"; ask the user to change it in herdr-app", args...)
+	return fmt.Errorf("%w: "+format+"; ask the user to change it in herdr-app", append([]any{errDenied}, args...)...)
 }
 
 func machineLabel(machine string) string {

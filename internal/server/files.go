@@ -79,7 +79,7 @@ func (t *tools) openFile(in fileInput, action string, allowed func(config.Permis
 
 	if in.Machine == "" {
 		if err := t.guard.Check(in.Path); errors.Is(err, config.ErrProtected) {
-			return nil, n, fmt.Errorf("denied: %w", err)
+			return nil, n, fmt.Errorf("%w: %w", errDenied, err)
 		} else if err != nil {
 			return nil, n, err
 		}

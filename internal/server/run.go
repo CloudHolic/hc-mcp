@@ -10,9 +10,11 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/CloudHolic/hc-mcp/internal/activity"
 	"github.com/CloudHolic/hc-mcp/internal/config"
 	"github.com/CloudHolic/hc-mcp/internal/hc"
 )
@@ -208,11 +210,31 @@ func (t *tools) prune(ctx context.Context, cfg *config.Config, machine string) e
 		return cmp.Compare(finishedAt(b), finishedAt(a))
 	})
 
+	now := time.Now().In(cfg.Location())
+
 	var errs []error
+	var entries []activity.Entry
+
 	for _, term := range finished[keep:] {
+		e := activity.NewEntry("cleanup", now)
+		e.Machine = &machine
+		e.Target = term.Address
+		e.Result = activity.OK
+		e.Detail = fmt.Sprintf("keep_finished=%d", keep)
+
 		if err := t.hc.Remove(ctx, term.Address); err != nil {
 			errs = append(errs, err)
+			e.Result, e.Detail = activity.Failed, cut(err.Error(), cfg.Log.SummaryChars)
 		}
+
+		entries = append(entries, e)
+	}
+
+	logCtx, cancel := logContext(ctx)
+	defer cancel()
+
+	if err := t.log.Append(logCtx, cfg.Log, entries...); err != nil {
+		errs = append(errs, fmt.Errorf("activity log: %w", err))
 	}
 
 	return errors.Join(errs...)

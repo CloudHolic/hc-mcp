@@ -2,8 +2,11 @@
 package server
 
 import (
+	"path/filepath"
+
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/CloudHolic/hc-mcp/internal/activity"
 	"github.com/CloudHolic/hc-mcp/internal/config"
 	"github.com/CloudHolic/hc-mcp/internal/hc"
 )
@@ -12,6 +15,7 @@ type tools struct {
 	store *config.Store
 	guard config.Guard
 	hc    *hc.Client
+	log   *activity.Log
 }
 
 // New builds the server. Tool names take the tools.prefix in effect at startup.
@@ -22,7 +26,14 @@ func New(store *config.Store, client *hc.Client, guard config.Guard, version str
 	}
 
 	s := mcp.NewServer(&mcp.Implementation{Name: "hc-mcp", Version: version}, nil)
-	t := &tools{store: store, guard: guard, hc: client}
+	t := &tools{
+		store: store,
+		guard: guard,
+		hc:    client,
+		// Inside the guarded folder, so file tools can neither read nor rewrite the record.
+		log: activity.New(client, filepath.Join(guard.Dir, "logs")),
+	}
+	s.AddReceivingMiddleware(t.logCalls)
 	p := cfg.Tools.Prefix
 
 	mcp.AddTool(s, &mcp.Tool{Name: p + "machines", Description: machinesDescription}, t.machines)
