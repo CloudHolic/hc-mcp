@@ -7,8 +7,10 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"path"
 	"regexp"
 	"slices"
+	"strings"
 )
 
 var utf8BOM = []byte{0xEF, 0xBB, 0xBF}
@@ -56,6 +58,7 @@ func validate(c *Config) error {
 		oneOf("run.on_name_conflict", c.Run.OnNameConflict, "suffix", "error"),
 		atLeast("wait.default_seconds", c.Wait.DefaultSeconds, 1),
 		atLeast("read.default_lines", c.Read.DefaultLines, 0),
+		atLeast("file_read.default_lines", c.FileRead.DefaultLines, 1),
 		matches("log.doc", c.Log.Doc, docName),
 		atLeast("log.size", c.Log.Size, 1),
 		atLeast("log.summary_chars", c.Log.SummaryChars, 1),
@@ -63,6 +66,7 @@ func validate(c *Config) error {
 		machineNames("machines.allow", c.Machines.Allow),
 		oneOf("defaults.cwd_roots_empty", c.Defaults.CwdRootsEmpty, "allow", "deny"),
 		absoluteDirs("defaults.cwd_roots", c.Defaults.CwdRoots),
+		denyPatterns("defaults.deny_paths", c.Defaults.DenyPaths),
 		between("defaults.exec_timeout_seconds", c.Defaults.ExecTimeoutSeconds, 1, 600),
 		validateOverride("local_machine", c.LocalMachine),
 	}
@@ -98,6 +102,12 @@ func validateOverride(key string, o MachineOverride) error {
 		}
 	}
 
+	if o.DenyPaths != nil {
+		if err := denyPatterns(key+".deny_paths", *o.DenyPaths); err != nil {
+			return err
+		}
+	}
+
 	if o.ExecTimeoutSeconds != nil {
 		return between(key+".exec_timeout_seconds", *o.ExecTimeoutSeconds, 1, 600)
 	}
@@ -127,6 +137,27 @@ func absoluteDirs(key string, roots []string) error {
 	for _, r := range roots {
 		if _, ok := absDir(r); !ok {
 			return fmt.Errorf("%s: %q is not an absolute path", key, r)
+		}
+	}
+
+	return nil
+}
+
+func denyPatterns(key string, patterns []string) error {
+	for _, p := range patterns {
+		if strings.Contains(p, `\`) {
+			return fmt.Errorf("%s: %q: use / to separate path elements", key, p)
+		}
+
+		parts := strings.Split(p, "/")
+		for i, part := range parts {
+			if part == "" && (i > 0 || len(parts) == 1) {
+				return fmt.Errorf("%s: %q has an empty path element", key, p)
+			}
+
+			if _, err := path.Match(part, ""); err != nil {
+				return fmt.Errorf("%s: %q: %w", key, p, err)
+			}
 		}
 	}
 

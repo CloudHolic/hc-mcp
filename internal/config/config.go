@@ -17,6 +17,7 @@ type Config struct {
 	Run               Run                        `json:"run"`
 	Wait              Wait                       `json:"wait"`
 	Read              Read                       `json:"read"`
+	FileRead          FileRead                   `json:"file_read"`
 	Log               Log                        `json:"log"`
 	Machines          Machines                   `json:"machines"`
 	Defaults          MachineSettings            `json:"defaults"`
@@ -52,6 +53,11 @@ type Wait struct {
 
 // Read holds the settings of the read tool.
 type Read struct {
+	DefaultLines int `json:"default_lines"`
+}
+
+// FileRead holds the settings of the file_read tool.
+type FileRead struct {
 	DefaultLines int `json:"default_lines"`
 }
 
@@ -165,8 +171,9 @@ func Default() *Config {
 			KeepFinished:   20,
 			OnNameConflict: "suffix",
 		},
-		Wait: Wait{DefaultSeconds: 170},
-		Read: Read{DefaultLines: 200},
+		Wait:     Wait{DefaultSeconds: 170},
+		Read:     Read{DefaultLines: 200},
+		FileRead: FileRead{DefaultLines: 2000},
 		Log: Log{
 			Enabled:      true,
 			Doc:          "hc-mcp-log",
