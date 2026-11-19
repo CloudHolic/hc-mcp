@@ -11,18 +11,6 @@ import (
 	"github.com/CloudHolic/hc-mcp/internal/hc"
 )
 
-const (
-	lsDescription        = "List terminals with their address, name, purpose and state."
-	getDescription       = "Show one terminal."
-	readDescription      = "Read a terminal's screen and recent history."
-	waitDescription      = "Wait until a terminal's program finishes, or until it prints the given text."
-	sendDescription      = "Type text into a terminal and press Enter. With until, also wait for the line the command prints when it ends, and return its output."
-	keysDescription      = "Press named keys in a terminal, such as enter, esc, up or ctrl+c."
-	interruptDescription = "Press the stop key in a terminal and report what happened."
-	killDescription      = "End the program in a terminal."
-	rmDescription        = "Remove a finished terminal."
-)
-
 type lsInput struct {
 	Machine *string `json:"machine,omitempty" jsonschema:"only this machine; empty for the local machine; omit for every allowed machine"`
 }

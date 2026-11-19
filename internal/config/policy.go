@@ -34,6 +34,35 @@ func (c *Config) Policy(machine string) Policy {
 	}
 }
 
+// Allows reports whether allow holds on at least one machine the server may reach.
+func (c *Config) Allows(allow func(Permissions) bool) bool {
+	if c.Machines.Local && allow(c.Policy("").Permissions) {
+		return true
+	}
+
+	if c.Machines.AllRemote {
+		if allow(c.Defaults.Permissions) {
+			return true
+		}
+
+		for m := range c.PerMachine {
+			if allow(c.Policy(m).Permissions) {
+				return true
+			}
+		}
+
+		return false
+	}
+
+	for _, m := range c.Machines.Allow {
+		if allow(c.Policy(m).Permissions) {
+			return true
+		}
+	}
+
+	return false
+}
+
 func pick[T any](override *T, base T) T {
 	if override != nil {
 		return *override

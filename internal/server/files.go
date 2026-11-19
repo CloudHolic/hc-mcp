@@ -11,12 +11,6 @@ import (
 	"github.com/CloudHolic/hc-mcp/internal/hc"
 )
 
-const (
-	fileReadDescription  = "Read lines of a text file on a machine."
-	fileWriteDescription = "Replace a whole text file on a machine, creating missing folders. Use file_edit to change part of a file."
-	fileEditDescription  = "Replace exact pieces of a text file on a machine; all edits are made or none."
-)
-
 type fileInput struct {
 	Machine string `json:"machine" jsonschema:"machine name from machines; empty for the local machine"`
 	Path    string `json:"path" jsonschema:"absolute path; relative paths and ~ are not expanded"`

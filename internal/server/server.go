@@ -3,6 +3,7 @@ package server
 
 import (
 	"path/filepath"
+	"sync"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -16,41 +17,38 @@ type tools struct {
 	guard config.Guard
 	hc    *hc.Client
 	log   *activity.Log
+
+	srv    *mcp.Server
+	prefix string
+	defs   []toolDef
+
+	mu sync.Mutex
+	// shown maps each listed tool, without the prefix, to the description it was registered with.
+	shown map[string]string
 }
 
-// New builds the server. Tool names take the tools.prefix in effect at startup.
+// New builds the server. Tool names take the tools.prefix in effect at startup;
+// which tools are listed follows the configuration while the server runs.
 func New(store *config.Store, client *hc.Client, guard config.Guard, version string) (*mcp.Server, error) {
 	cfg, err := store.Current()
 	if err != nil {
 		return nil, err
 	}
 
-	s := mcp.NewServer(&mcp.Implementation{Name: "hc-mcp", Version: version}, nil)
+	s := mcp.NewServer(&mcp.Implementation{Name: "hc-mcp", Version: version}, &mcp.ServerOptions{Instructions: instructions})
 	t := &tools{
 		store: store,
 		guard: guard,
 		hc:    client,
 		// Inside the guarded folder, so file tools can neither read nor rewrite the record.
-		log: activity.New(client, filepath.Join(guard.Dir, "logs")),
+		log:    activity.New(client, filepath.Join(guard.Dir, "logs")),
+		srv:    s,
+		prefix: cfg.Tools.Prefix,
+		shown:  map[string]string{},
 	}
-	s.AddReceivingMiddleware(t.logCalls)
-	p := cfg.Tools.Prefix
-
-	mcp.AddTool(s, &mcp.Tool{Name: p + "machines", Description: machinesDescription}, t.machines)
-	mcp.AddTool(s, &mcp.Tool{Name: p + "run", Description: runDescription}, t.run)
-	mcp.AddTool(s, &mcp.Tool{Name: p + "ls", Description: lsDescription}, t.ls)
-	mcp.AddTool(s, &mcp.Tool{Name: p + "get", Description: getDescription}, t.get)
-	mcp.AddTool(s, &mcp.Tool{Name: p + "read", Description: readDescription}, t.read)
-	mcp.AddTool(s, &mcp.Tool{Name: p + "wait", Description: waitDescription}, t.wait)
-	mcp.AddTool(s, &mcp.Tool{Name: p + "send", Description: sendDescription}, t.send)
-	mcp.AddTool(s, &mcp.Tool{Name: p + "keys", Description: keysDescription}, t.keys)
-	mcp.AddTool(s, &mcp.Tool{Name: p + "interrupt", Description: interruptDescription}, t.interrupt)
-	mcp.AddTool(s, &mcp.Tool{Name: p + "kill", Description: killDescription}, t.kill)
-	mcp.AddTool(s, &mcp.Tool{Name: p + "rm", Description: rmDescription}, t.rm)
-	mcp.AddTool(s, &mcp.Tool{Name: p + "exec", Description: execDescription}, t.exec)
-	mcp.AddTool(s, &mcp.Tool{Name: p + "file_read", Description: fileReadDescription}, t.fileRead)
-	mcp.AddTool(s, &mcp.Tool{Name: p + "file_write", Description: fileWriteDescription}, t.fileWrite)
-	mcp.AddTool(s, &mcp.Tool{Name: p + "file_edit", Description: fileEditDescription}, t.fileEdit)
+	t.defs = t.catalog()
+	t.sync(cfg)
+	s.AddReceivingMiddleware(t.logCalls, t.refresh)
 
 	return s, nil
 }

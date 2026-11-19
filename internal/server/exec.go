@@ -10,8 +10,6 @@ import (
 	"github.com/CloudHolic/hc-mcp/internal/hc"
 )
 
-const execDescription = "Run a shell line on a machine without a terminal and return its exit code and output. herdr-app does not show it; use run when the user should see the command."
-
 type execInput struct {
 	Machine string  `json:"machine" jsonschema:"machine name from machines; empty for the local machine"`
 	Cmd     string  `json:"cmd" jsonschema:"shell line, run by sh -c, or cmd.exe on Windows"`

@@ -10,8 +10,6 @@ import (
 	"github.com/CloudHolic/hc-mcp/internal/config"
 )
 
-const machinesDescription = "List the machines this server may reach and what is allowed on each. Call it before other tools."
-
 type machinesResult struct {
 	notice
 	Prefer            string         `json:"prefer" jsonschema:"start a new terminal per command (new) or reuse an existing one (reuse)"`

@@ -107,6 +107,11 @@ func (a access) allows(p config.Permissions, own bool) bool {
 	return a.others(p)
 }
 
+// either reports whether a is on for this server's own terminals or for the others.
+func (a access) either(p config.Permissions) bool {
+	return a.own(p) || a.others(p)
+}
+
 // open loads the configuration and returns the terminal ref points at, once its machine is allowed and a permits acting on it.
 func (t *tools) open(ctx context.Context, ref string, a access) (*config.Config, notice, hc.Terminal, error) {
 	cfg, n, err := t.config()

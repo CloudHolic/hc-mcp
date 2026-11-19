@@ -19,8 +19,6 @@ import (
 	"github.com/CloudHolic/hc-mcp/internal/hc"
 )
 
-const runDescription = "Run a shell line in a new terminal that herdr-app shows, and wait for it to finish. Omit cmd to start the machine's shell and drive it with send."
-
 const (
 	maxName   = 32
 	maxSuffix = 99
@@ -49,6 +47,7 @@ type runResult struct {
 	Reason    string `json:"reason,omitempty" jsonschema:"how the wait ended: exit, status, ..."`
 	Output    string `json:"output,omitempty" jsonschema:"the last lines of its output"`
 	Truncated bool   `json:"truncated,omitempty" jsonschema:"earlier output was cut; use read for more"`
+	Prefer    string `json:"prefer" jsonschema:"start a new terminal per command (new) or reuse an existing one (reuse)"`
 }
 
 func (t *tools) run(ctx context.Context, _ *mcp.CallToolRequest, in runInput) (*mcp.CallToolResult, runResult, error) {
@@ -106,7 +105,7 @@ func (t *tools) run(ctx context.Context, _ *mcp.CallToolRequest, in runInput) (*
 		return nil, runResult{}, err
 	}
 
-	out := runResult{notice: n, Address: res.Address, Name: deref(res.Name), State: "running"}
+	out := runResult{notice: n, Address: res.Address, Name: deref(res.Name), State: "running", Prefer: cfg.Run.Prefer}
 	if res.Wait != nil && res.Wait.Ended {
 		out.State = "finished"
 		out.ExitCode = res.Wait.ExitCode
