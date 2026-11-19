@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"runtime/debug"
 	"time"
 	_ "time/tzdata"
 
@@ -54,6 +55,11 @@ func run() error {
 		return fmt.Errorf("hc not found(%v); pass its path with --hc", err)
 	}
 
+	exe, err := executable()
+	if err != nil {
+		return err
+	}
+
 	path, err := config.DefaultPath()
 	if err != nil {
 		return err
@@ -88,7 +94,7 @@ func run() error {
 		return fmt.Errorf("cannot reach hc: %w", err)
 	}
 
-	srv, err := server.New(store, client, config.Guard{Dir: dir, File: path}, version)
+	srv, err := server.New(store, client, config.Guard{Dir: dir, File: path, Exe: exe}, buildVersion())
 	if err != nil {
 		return err
 	}
@@ -97,4 +103,31 @@ func run() error {
 	}
 
 	return nil
+}
+
+// executable returns the real file behind this process, which package managers often start through a link.
+func executable() (string, error) {
+	p, err := os.Executable()
+	if err == nil {
+		p, err = filepath.EvalSymlinks(p)
+	}
+	if err != nil {
+		return "", fmt.Errorf("cannot find this executable: %w", err)
+	}
+
+	return p, nil
+}
+
+// buildVersion falls back to the module version, which go install records instead of setting version.
+func buildVersion() string {
+	if version != "dev" {
+		return version
+	}
+
+	info, ok := debug.ReadBuildInfo()
+	if !ok || info.Main.Version == "" || info.Main.Version == "(devel)" {
+		return version
+	}
+
+	return info.Main.Version
 }
