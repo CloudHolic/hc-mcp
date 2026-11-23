@@ -21,12 +21,21 @@ import (
 	"github.com/CloudHolic/hc-mcp/internal/hc"
 	"github.com/CloudHolic/hc-mcp/internal/herdrapp"
 	"github.com/CloudHolic/hc-mcp/internal/server"
+	"github.com/CloudHolic/hc-mcp/internal/update"
 )
 
 var version = "dev"
 
 func main() {
-	if err := run(); err != nil {
+	var err error
+
+	if len(os.Args) > 1 && os.Args[1] == "update" {
+		err = runUpdate(os.Args[2:])
+	} else {
+		err = run()
+	}
+
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "hc-mcp:", err)
 		os.Exit(1)
 	}
@@ -71,6 +80,12 @@ func run() error {
 		return err
 	}
 
+	v, module := buildVersion()
+	upd := update.New(exe, v, module, dir)
+	if err := update.Cleanup(exe); err != nil {
+		fmt.Fprintln(os.Stderr, "hc-mcp:", err)
+	}
+
 	explicit := *configPath != ""
 	if explicit {
 		if path, err = filepath.Abs(*configPath); err != nil {
@@ -94,10 +109,19 @@ func run() error {
 		return fmt.Errorf("cannot reach hc: %w", err)
 	}
 
-	srv, err := server.New(store, client, config.Guard{Dir: dir, File: path, Exe: exe}, buildVersion())
+	srv, err := server.New(store, client, config.Guard{Dir: dir, File: path, Exe: exe}, upd)
 	if err != nil {
 		return err
 	}
+
+	if cfg, _ := store.Current(); cfg != nil && cfg.Update.Check {
+		go func() {
+			if err := upd.Refresh(ctx); err != nil {
+				fmt.Fprintln(os.Stderr, "hc-mcp: update check:", err)
+			}
+		}()
+	}
+
 	if err := srv.Run(ctx, &mcp.StdioTransport{}); err != nil && !errors.Is(err, context.Canceled) {
 		return err
 	}
@@ -119,15 +143,15 @@ func executable() (string, error) {
 }
 
 // buildVersion falls back to the module version, which go install records instead of setting version.
-func buildVersion() string {
+func buildVersion() (string, bool) {
 	if version != "dev" {
-		return version
+		return version, false
 	}
 
 	info, ok := debug.ReadBuildInfo()
 	if !ok || info.Main.Version == "" || info.Main.Version == "(devel)" {
-		return version
+		return version, false
 	}
 
-	return info.Main.Version
+	return info.Main.Version, true
 }

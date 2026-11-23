@@ -2,7 +2,9 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"maps"
+	"os"
 	"slices"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -12,6 +14,9 @@ import (
 
 type machinesResult struct {
 	notice
+	Version           string         `json:"version" jsonschema:"the hc-mcp version running now"`
+	Latest            string         `json:"latest,omitempty" jsonschema:"the newest hc-mcp release, when known"`
+	HowToUpdate       string         `json:"how_to_update,omitempty" jsonschema:"set when a newer release exists: the command to run, or what to install"`
 	Prefer            string         `json:"prefer" jsonschema:"start a new terminal per command (new) or reuse an existing one (reuse)"`
 	AllowWithoutSpace bool           `json:"allow_without_space" jsonschema:"whether run may start terminals that herdr-app does not show"`
 	Machines          []machineEntry `json:"machines" jsonschema:"the machines that may be reached, local first"`
@@ -37,9 +42,20 @@ func (t *tools) machines(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}
 
 	out := machinesResult{
 		notice:            n,
+		Version:           t.updates.Version(),
 		Prefer:            cfg.Run.Prefer,
 		AllowWithoutSpace: cfg.AllowWithoutSpace,
 		Machines:          []machineEntry{},
+	}
+
+	// With checks turned off, an old answer would only grow staler.
+	if cfg.Update.Check {
+		s, err := t.updates.Known()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "hc-mcp: update cache: %v\n", err)
+		}
+
+		out.Latest, out.HowToUpdate = s.Latest, s.HowTo
 	}
 
 	if p := cfg.Policy(""); p.Allowed {

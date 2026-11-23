@@ -16,6 +16,7 @@ const (
 	fileReadDescription  = "Read lines of a text file on a machine."
 	fileWriteDescription = "Replace a whole text file on a machine, creating missing folders. Use file_edit to change part of a file."
 	fileEditDescription  = "Replace exact pieces of a text file on a machine; all edits are made or none."
+	updateDescription    = "Update hc-mcp to its newest release, or tell how to when a package manager installed it. The client must restart hc-mcp to use the new version."
 )
 
 // Appended to the run and send descriptions according to run.prefer.

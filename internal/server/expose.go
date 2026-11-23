@@ -13,30 +13,40 @@ import (
 // toolDef is one tool the server can list.
 type toolDef struct {
 	name string
-	// allow tells whether a machine's permissions make the tool usable there; nil means always.
-	allow    func(config.Permissions) bool
+	// allow tells whether the configuration makes the tool usable; nil means always.
+	allow func(*config.Config) bool
+	// off follows the tool's name in the refusal of a call to it while it is not listed.
+	off      string
 	describe func(*config.Config) string
 	add      func(*mcp.Server, *mcp.Tool)
 }
 
+const noMachine = "is not allowed on any machine"
+
 func (t *tools) catalog() []toolDef {
 	return []toolDef{
-		{"machines", nil, fixed(machinesDescription), register(t.machines)},
-		{"run", func(p config.Permissions) bool { return p.Own.Run }, preferring(runDescription), register(t.run)},
-		{"ls", listAccess.either, fixed(lsDescription), register(t.ls)},
-		{"get", readAccess.either, fixed(getDescription), register(t.get)},
-		{"read", readAccess.either, fixed(readDescription), register(t.read)},
-		{"wait", waitAccess.either, fixed(waitDescription), register(t.wait)},
-		{"send", inputAccess.either, preferring(sendDescription), register(t.send)},
-		{"keys", inputAccess.either, fixed(keysDescription), register(t.keys)},
-		{"interrupt", inputAccess.either, fixed(interruptDescription), register(t.interrupt)},
-		{"kill", killAccess.either, fixed(killDescription), register(t.kill)},
-		{"rm", killAccess.either, fixed(rmDescription), register(t.rm)},
-		{"exec", func(p config.Permissions) bool { return p.Exec }, fixed(execDescription), register(t.exec)},
-		{"file_read", func(p config.Permissions) bool { return p.FileRead }, fixed(fileReadDescription), register(t.fileRead)},
-		{"file_write", func(p config.Permissions) bool { return p.FileWrite }, fixed(fileWriteDescription), register(t.fileWrite)},
-		{"file_edit", func(p config.Permissions) bool { return p.FileEdit }, fixed(fileEditDescription), register(t.fileEdit)},
+		{"machines", nil, "", fixed(machinesDescription), register(t.machines)},
+		{"run", onMachines(func(p config.Permissions) bool { return p.Own.Run }), noMachine, preferring(runDescription), register(t.run)},
+		{"ls", onMachines(listAccess.either), noMachine, fixed(lsDescription), register(t.ls)},
+		{"get", onMachines(readAccess.either), noMachine, fixed(getDescription), register(t.get)},
+		{"read", onMachines(readAccess.either), noMachine, fixed(readDescription), register(t.read)},
+		{"wait", onMachines(waitAccess.either), noMachine, fixed(waitDescription), register(t.wait)},
+		{"send", onMachines(inputAccess.either), noMachine, preferring(sendDescription), register(t.send)},
+		{"keys", onMachines(inputAccess.either), noMachine, fixed(keysDescription), register(t.keys)},
+		{"interrupt", onMachines(inputAccess.either), noMachine, fixed(interruptDescription), register(t.interrupt)},
+		{"kill", onMachines(killAccess.either), noMachine, fixed(killDescription), register(t.kill)},
+		{"rm", onMachines(killAccess.either), noMachine, fixed(rmDescription), register(t.rm)},
+		{"exec", onMachines(func(p config.Permissions) bool { return p.Exec }), noMachine, fixed(execDescription), register(t.exec)},
+		{"file_read", onMachines(func(p config.Permissions) bool { return p.FileRead }), noMachine, fixed(fileReadDescription), register(t.fileRead)},
+		{"file_write", onMachines(func(p config.Permissions) bool { return p.FileWrite }), noMachine, fixed(fileWriteDescription), register(t.fileWrite)},
+		{"file_edit", onMachines(func(p config.Permissions) bool { return p.FileEdit }), noMachine, fixed(fileEditDescription), register(t.fileEdit)},
+		{"update", func(c *config.Config) bool { return c.Update.Tool }, "is turned off (update.tool)", fixed(updateDescription), register(t.selfUpdate)},
 	}
+}
+
+// onMachines lists a tool while the permissions of some reachable machine allow it.
+func onMachines(allow func(config.Permissions) bool) func(*config.Config) bool {
+	return func(c *config.Config) bool { return c.Allows(allow) }
 }
 
 func fixed(desc string) func(*config.Config) string {
@@ -68,7 +78,7 @@ func (t *tools) sync(cfg *config.Config) {
 	var gone []string
 	for _, d := range t.defs {
 		listed, ok := t.shown[d.name]
-		if cfg.Tools.Expose == "all" || d.allow == nil || cfg.Allows(d.allow) {
+		if cfg.Tools.Expose == "all" || d.allow == nil || d.allow(cfg) {
 			if desc := d.describe(cfg); !ok || desc != listed {
 				d.add(t.srv, &mcp.Tool{Name: t.prefix + d.name, Description: desc})
 				t.shown[d.name] = desc
@@ -100,9 +110,9 @@ func (t *tools) refresh(next mcp.MethodHandler) mcp.MethodHandler {
 		}
 
 		if call, ok := req.(*mcp.CallToolRequest); ok {
-			if name, hidden := t.hidden(call.Params.Name); hidden {
+			if reason, hidden := t.hidden(call.Params.Name); hidden {
 				res := &mcp.CallToolResult{}
-				res.SetError(denied("%s is not allowed on any machine", name))
+				res.SetError(denied("%s", reason))
 
 				return res, nil
 			}
@@ -112,8 +122,8 @@ func (t *tools) refresh(next mcp.MethodHandler) mcp.MethodHandler {
 	}
 }
 
-// hidden reports a tool of this server that the configuration keeps off the list,
-// which a client may still call from a list it read earlier.
+// hidden tells why a tool of this server that the configuration keeps off the list is refused,
+// since a client may still call it from a list it read earlier.
 func (t *tools) hidden(name string) (string, bool) {
 	base, ok := strings.CutPrefix(name, t.prefix)
 	if !ok {
@@ -123,6 +133,14 @@ func (t *tools) hidden(name string) (string, bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
-	_, listed := t.shown[base]
-	return base, !listed && slices.ContainsFunc(t.defs, func(d toolDef) bool { return d.name == base })
+	if _, listed := t.shown[base]; listed {
+		return "", false
+	}
+
+	i := slices.IndexFunc(t.defs, func(d toolDef) bool { return d.name == base })
+	if i < 0 {
+		return "", false
+	}
+
+	return base + " " + t.defs[i].off, true
 }

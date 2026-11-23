@@ -21,6 +21,7 @@ type Config struct {
 	Read              Read                       `json:"read"`
 	FileRead          FileRead                   `json:"file_read"`
 	Log               Log                        `json:"log"`
+	Update            Update                     `json:"update"`
 	Machines          Machines                   `json:"machines"`
 	Defaults          MachineSettings            `json:"defaults"`
 	PerMachine        map[string]MachineOverride `json:"per_machine"`
@@ -85,6 +86,12 @@ type LogFiles struct {
 	Enabled       bool `json:"enabled"`
 	MaxBytes      int  `json:"max_bytes"`
 	RetentionDays int  `json:"retention_days"`
+}
+
+// Update controls how hc-mcp learns of and applies its own new releases.
+type Update struct {
+	Check bool `json:"check"`
+	Tool  bool `json:"tool"`
 }
 
 // Machines selects which machines the model may reach.
@@ -204,6 +211,7 @@ func Default() *Config {
 				RetentionDays: 30,
 			},
 		},
+		Update:   Update{Check: true},
 		Machines: Machines{Allow: []string{}},
 		Defaults: MachineSettings{
 			Permissions: Permissions{

@@ -7,4 +7,5 @@ const instructions = `hc-mcp relays herdr-core (hc) so that the user can see, li
 - When a call is denied, tell the user what was refused and ask them to change it in herdr-app. Do not work around it.
 - Commands started with run appear in herdr-app; exec does not. Use run when the user should be able to watch, and give every run a purpose that tells the user why it runs.
 - With prefer "new", start each command with run, rm the terminal once you have read its result, and kill a program that never ends when you are done with it. With prefer "reuse", keep one shell per task (run without cmd), send commands to it with until, and kill or rm it only when that task is over.
-- File tools take absolute paths only; ~ is not expanded.`
+- File tools take absolute paths only; ~ is not expanded.
+- Update hc-mcp only while the update tool is listed, with it or from a shell; otherwise tell the user what machines reports in how_to_update.`
