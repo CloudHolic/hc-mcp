@@ -11,9 +11,9 @@ You are building a herdr-app mod for hc-mcp. hc-mcp is an MCP server that gives 
 ## Before you start
 
 1. Read `~/.config/herdr-app/AGENTS.md`, `~/.config/herdr-app/herdr.d.ts` and `~/.config/herdr-app/gpui-kit.d.ts`, and follow them. They describe the herdr-app version installed here and they take precedence over anything you remember. Do not edit them.
-2. Put the mod in `~/.config/herdr-app/mods/hc-mcp/`, unless the user picks another name.
+2. Put the mod in `~/.config/herdr-app/mods/hc-mcp/`, unless the user picks another name. Ask the user where it should appear; without a preference, make it a panel on the right (`mod.json` `"place": "right"`).
 3. `herdr-app check` runs `init()` for real. While `checking()` is true, do not write files, run `exec` or `hc`, or create spaces.
-4. You are not done until `herdr-app check ~/.config/herdr-app/mods/<name>` passes and the mod works in the running app.
+4. You are not done until `herdr-app check ~/.config/herdr-app/mods/<name>` passes and the mod works in the running app. The check renders once with no live data, so also look at the mod in the app (`herdr-app shot` captures the window) to confirm what this prompt asks you to confirm there.
 
 Everything hc-mcp guarantees to the mod is in the next section. Do not read or depend on anything else about hc-mcp.
 
@@ -68,7 +68,7 @@ JSON, UTF-8. This is every key, with its default:
 }
 ```
 
-A key that is missing takes its default. Any key that is not in this list makes the whole file invalid, except inside `monitor`. `monitor` belongs to this mod: hc-mcp never reads what is in it. Keep all of the mod's own settings there.
+A key that is missing takes its default. Every value has the type of its default; write no `null` except for `monitor`, and remove a key instead to give it its default. `space_id` is any string, and a missing or empty one means the machine has no space. For the hc-mcp version this prompt came with, any key that is not in this list makes the whole file invalid, except inside `monitor`. `monitor` belongs to this mod: hc-mcp never reads what is in it. Keep all of the mod's own settings there. One of them is fixed by this prompt, so that it survives when the mod is rebuilt: `monitor.space_name`, the name of the spaces the mod prepares for hc-mcp's terminals. It is a non-empty string, and `"hc-mcp"` when missing.
 
 What the keys mean:
 
@@ -103,7 +103,7 @@ hc-mcp refuses a file that breaks any of these rules:
 
 - `owner`: 1 to 64 characters from `A-Z a-z 0-9 . _ -`.
 - `name_prefix`: 0 to 16 characters from `a-z 0-9 _ -`.
-- `time_zone`: not empty, and a name the system knows.
+- `time_zone`: not empty, and `"Local"`, `"UTC"` or an IANA zone name, with its exact case (`"Asia/Seoul"`). An offset such as `"+09:00"` is not a zone name. If the runtime cannot tell whether a name exists (for example `Intl` is missing), accept it and say it was not checked.
 - `tools.expose`: `"allowed"` or `"all"`. `tools.prefix`: 0 to 16 characters from `A-Z a-z 0-9 _ -`.
 - `config.on_invalid`: `"deny_all"` or `"keep_last"`.
 - `run`:
@@ -113,13 +113,13 @@ hc-mcp refuses a file that breaks any of these rules:
   - `on_name_conflict` is `"suffix"` or `"error"`.
 - `wait.default_seconds` is at least 1, `read.default_lines` is at least 0, and `file_read.default_lines` is at least 1.
 - `log`:
-  - `doc` is 1 to 32 characters from `a-z 0-9 . _ -`, starts with a letter or digit, and is not shaped like a terminal id (`t` followed only by digits).
+  - `doc` is 1 to 32 characters from `a-z 0-9 . _ -`, starts with a letter or digit, and is not shaped like a terminal id: `t`, then a digit from 1 to 9, then only letters and digits (`t7`, `t2m`).
   - `size` and `summary_chars` are at least 1.
   - `on_failure` is `"warn"` or `"deny"`.
   - `files.max_bytes` is at least 1024, and `files.retention_days` is at least 1.
 - `machines.allow`: names that are not empty, each listed once. `per_machine` keys are not empty either.
 - `cwd_roots`: absolute paths only, either `/…` or `C:\…`, `C:/…` or `\\…`.
-- `deny_paths`: no `\`, no empty elements (`a//b` and a trailing `/` are not allowed; a leading `/` is), and valid patterns.
+- `deny_paths`: no `\`, no empty elements (`a//b` and a trailing `/` are not allowed; a leading `/` is), and each element a valid pattern of Go's `path.Match`: `*`, `?`, and classes such as `[abc]`, `[a-z]` and `[^a-z]`, where a class must be closed and must not be empty, and a range must not run backward.
 - `cwd_roots_empty`: `"allow"` or `"deny"`. `exec_timeout_seconds`: 1 to 600.
 - Numbers are whole numbers.
 
@@ -129,8 +129,9 @@ hc-mcp refuses a file that breaks any of these rules:
 - A terminal is own when its `owner` label equals `owner`. Anything that can run `hc` can set labels, so this is a convention and not proof of origin.
 - Names are `<name_prefix><name>`, at most 32 characters from `a-z 0-9 - _`. `<name>` is chosen by the model, or made from the purpose. When the name is taken, a number is added (`-2`, `-3`, …). Names are unique only within a machine.
 - A terminal on this computer is addressed `t7` or by name. A terminal on another machine is addressed `<machine>/t7` or `<machine>/<name>`.
-- The command a terminal runs is the last element of its argv: `["cmd.exe", "/d", "/s", "/c", "<command>"]` on Windows and `["sh", "-c", "<command>"]` elsewhere. A terminal the model started without a command runs the machine's shell.
+- A command the model runs has the argv `["cmd.exe", "/d", "/s", "/c", "<command>"]` on Windows and `["sh", "-c", "<command>"]` elsewhere; show the last element. Any other argv is a terminal the model started without a command, which runs the machine's shell: show it as a shell, not by its argv.
 - When its program ends, a terminal stays in herdr-core as finished, with its exit code and reason, until it is removed. Its tab in herdr-app closes. hc-mcp removes the oldest finished own terminals beyond `run.keep_finished` and never stops running ones.
+- herdr-core describes a terminal with these fields, among others: `address`, `name` (or `null`), `labels`, `argv`, `cwd`, `state` (`"live"` or `"finished"`), `exit_code`, `signal` and `reason` (set once finished), and `created_ms` and `finished_ms` (milliseconds since the epoch). `hc get --json <address>` shows them all for one terminal. `terminals()` includes finished terminals (shipped mods filter them out by `state`). Check in the running app that its entries carry these fields; for one that is missing, read it with `hc get --json <address>`.
 - Tab titles in herdr-app are numbers, not terminal names, so this mod is the only place where a person sees the names. The model and the person use those names to talk about a terminal.
 
 ### Activity log
@@ -164,50 +165,53 @@ hc-mcp records every tool call, including refused ones. The mod reads the file l
 
 ### Settings
 
-- Show and edit every setting above. Machines come from `hc machine ls` (or `machines()` in `herdr.d.ts`); show the ones in `per_machine` or `machines.allow` that `hc` does not know as well.
+- Show and edit every setting above. Remote machines come from `machines()` in `herdr.d.ts`, which leaves out temporary ones. Also show the names in `per_machine` or `machines.allow` that it does not list, marked as unknown.
 - For each machine, show what actually applies: whether it is reachable, each permission, the lists, and its space. Mark which values come from an override.
 - When a machine gets its first override of a list, start from a copy of the global list, so that adding one pattern does not silently drop the global ones. After that, what the user removes stays removed.
 - Validate with the rules above before saving, and show the problem instead of saving an invalid file.
-- Warn, next to the switch, when the user turns these on:
-  - The local machine: if `run` or `exec` is also allowed there, a shell can edit `config.json`, so hc-mcp's settings no longer protect themselves.
+- Show a warning next to each of these for as long as it is on:
+  - The local machine reachable with `own.run` or `exec` on: a shell can edit `config.json`, so hc-mcp's settings no longer protect themselves.
   - `run` or `exec` on any machine: a shell there can reach other terminals and machines through `hc` or `ssh` without hc-mcp.
   - `exec`, or `allow_without_space`: what the model runs this way is not shown in herdr-app.
   - Any `others` permission: the model can touch terminals it did not start, including the user's agents.
-  - Removing `deny_paths` entries, `file_write` or `file_edit`.
+  - A machine whose `deny_paths` lacks any of the four default patterns, or with `file_write` or `file_edit` on.
   - `update.tool`: the model can replace the hc-mcp executable.
 
 ### Writing the settings
 
-- Write with `writeTextFile(path, text, expected)`. Pass the exact text you read, or `null` when there was no file. It replaces the file in one step, and only if nobody changed it since you read it. If it rejects, read the file again, apply the user's change to what is there now, and try again.
-- Change only the keys the user changed. Keep every other key as it is, including ones this prompt does not list: a newer hc-mcp may have added them. Never add a key outside `monitor`.
-- A file that is not valid JSON cannot be edited key by key. Show the parse error, and do not overwrite the file unless the user says to.
+- Write with `writeTextFile(path, text, expected)`. Pass the exact text you read, or `null` when there was no file. It replaces the file in one step, and only if nobody changed it since you read it. If it rejects, read the file again: if the text changed, apply the user's change to what is there now and try again; if it did not, the write failed for another reason, so show the error.
+- `~/.config/hc-mcp/` exists once hc-mcp has run on this computer. If it does not exist, say so instead of creating it.
+- Change only the keys the user changed. Keep every other key as it is. Writing the whole file back with your own indentation is fine. A key this prompt does not list may come from a newer hc-mcp than the one this mod was built for: keep it, do not block saving, and suggest rebuilding the mod from the current `~/.config/hc-mcp/MOD_PROMPT.md`. Never add a key outside `monitor`.
+- A file that is not valid JSON cannot be edited key by key. Show the parse error, and let the user fix the file or, after confirming, replace it with `{}` (every default).
 
 ### Spaces
 
 A machine needs a `space_id` before the model can start terminals there (unless `allow_without_space`).
 
-- Offer to prepare a space for a machine. Use a name the user can recognize; if a space with that name already exists on that machine, use it instead of making another.
-- Before creating a space with a folder on another machine, make sure the folder exists there (for example `mkdir -p` through `exec` with `on`), since a space cannot be created in a missing folder.
-- Create it with the `space.new` command, without taking focus, then find it in `spaces()` by machine and name. Store its id without the `<machine>/` prefix: `per_machine.<machine>.space_id`, or `local_machine.space_id` for this computer.
+- Offer to prepare a space for a machine, named `monitor.space_name`. If a space someone named that (`named` is true) already exists on that machine, use it instead of making another; a space that only has that name automatically does not count. Let the user change the name in the mod's settings; renaming does not touch spaces that already exist.
+- The folder is optional. `space.new` starts a space on another machine in that machine's home when no folder is given, but a space on this computer in the focused terminal's folder, so pass `home()` as the folder on this computer when the user gives none. A space cannot be created in a missing folder:
+  - On this computer, check that the folder exists and say so if it does not.
+  - On another machine, create it first through `exec` with `on`. Try `mkdir -p <folder>`; if that program cannot start, the machine is Windows, so use `cmd /c if not exist "<folder>" mkdir "<folder>"`.
+- Create it with the `space.new` command, without taking focus. Its first tab opens a shell in the folder; that shell is the only terminal the mod starts. `run` returns nothing, so wait until the new space appears in `spaces()` (the mod re-renders when spaces change) and find it by machine and name; give up with a message if it does not appear within a few seconds. Store its id without the `<machine>/` prefix: `per_machine.<machine>.space_id`, or `local_machine.space_id` for this computer.
 - Show when a stored `space_id` is not among the open spaces.
 
 ### Terminals
 
 Show own terminals on every machine, newest first, grouped or filtered by machine.
 
-- Running: name, address, purpose, how long it has run. Clicking it shows it in the app (for example with `pane.focus` or `terminal.peek`).
-- Finished: name, purpose, command, exit code and reason, how long it ran, and the last lines of its output on request (`hc read <address> --lines <n>`). Mark failures (a nonzero exit code, or a reason other than a normal exit). A button removes it (`hc rm <address>`).
-- `terminals()` already includes labels and updates live, so do not poll it. Look at one entry in the running app to see which fields hold the start and end times.
+- Running: name, address, purpose, how long it has run. Clicking it peeks at it (`terminal.peek`).
+- Finished: name, purpose, command, exit code and reason, how long it ran, and the last `run.tail_lines` lines of its output on request. `hc read <address> --lines <n>` prints the screen plus `n` lines of history above it, so drop the blank lines at the end and keep the last ones. Mark failures (a nonzero exit code, or a reason other than a normal exit). A button removes it (`hc rm <address>`).
+- `terminals()` updates live, so do not poll it. Poll `hc` only for what it leaves out.
 
 ### Activity log
 
-- Show the most recent entries, newest first: time, tool, machine, target, result, and the summary and detail on request. Make `denied` and `error` stand out. Show `pending` as still running.
+- Show the most recent 200 entries, newest first, and older ones on request: time, tool, machine, target, result, and the summary and detail on request. Show `ts` as written; it is already in the user's `time_zone`. Make `denied` and `error` stand out. Show `pending` as still running.
 - Let the user filter by result and machine.
 
 ### Staying current
 
 - Terminals and spaces: rely on the live data in `herdr.d.ts`.
-- Settings and log: wait on `watchFolder` for `~/.config/hc-mcp/`, and reload what changed. If the folder does not exist yet or the watch fails, fall back to a slow timer.
+- Settings and log: wait on `watchFolder` for `~/.config/hc-mcp/`, and reload what changed. Reload everything each time a watch starts, and when a batch contains the folder itself. On Windows, paths may use `\` and any case, so compare them that way. If the folder does not exist yet or the watch fails, fall back to a slow timer.
 
 ## Do not
 

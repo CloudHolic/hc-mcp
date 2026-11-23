@@ -18,7 +18,7 @@ var utf8BOM = []byte{0xEF, 0xBB, 0xBF}
 
 var (
 	docName    = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,31}$`)
-	terminalID = regexp.MustCompile(`^t[0-9]+$`)
+	terminalID = regexp.MustCompile(`^t[1-9][0-9a-z]*$`)
 	namePrefix = regexp.MustCompile(`^[a-z0-9_-]{0,16}$`)
 	toolPrefix = regexp.MustCompile(`^[A-Za-z0-9_-]{0,16}$`)
 	ownerValue = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)

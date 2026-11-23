@@ -86,6 +86,10 @@ func run() error {
 		fmt.Fprintln(os.Stderr, "hc-mcp:", err)
 	}
 
+	if err := writeModPrompt(dir); err != nil {
+		fmt.Fprintln(os.Stderr, "hc-mcp: MOD_PROMPT.md:", err)
+	}
+
 	explicit := *configPath != ""
 	if explicit {
 		if path, err = filepath.Abs(*configPath); err != nil {
