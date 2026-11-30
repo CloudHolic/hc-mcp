@@ -10,7 +10,6 @@ type Policy struct {
 	CwdRoots           []string
 	CwdRootsEmpty      string
 	ExecTimeoutSeconds int
-	SpaceID            string
 }
 
 // Policy resolves the settings for machine.
@@ -30,7 +29,6 @@ func (c *Config) Policy(machine string) Policy {
 		CwdRoots:           slices.Clone(pick(o.CwdRoots, d.CwdRoots)),
 		CwdRootsEmpty:      pick(o.CwdRootsEmpty, d.CwdRootsEmpty),
 		ExecTimeoutSeconds: pick(o.ExecTimeoutSeconds, d.ExecTimeoutSeconds),
-		SpaceID:            o.SpaceID,
 	}
 }
 

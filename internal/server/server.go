@@ -10,6 +10,7 @@ import (
 	"github.com/CloudHolic/hc-mcp/internal/activity"
 	"github.com/CloudHolic/hc-mcp/internal/config"
 	"github.com/CloudHolic/hc-mcp/internal/hc"
+	"github.com/CloudHolic/hc-mcp/internal/space"
 	"github.com/CloudHolic/hc-mcp/internal/update"
 )
 
@@ -18,6 +19,7 @@ type tools struct {
 	guard   config.Guard
 	hc      *hc.Client
 	log     *activity.Log
+	spaces  *space.Manager
 	updates *update.Updater
 
 	srv    *mcp.Server
@@ -31,7 +33,7 @@ type tools struct {
 
 // New builds the server. Tool names take the tools.prefix in effect at startup;
 // which tools are listed follows the configuration while the server runs.
-func New(store *config.Store, client *hc.Client, guard config.Guard, updates *update.Updater) (*mcp.Server, error) {
+func New(store *config.Store, client *hc.Client, guard config.Guard, spaces *space.Manager, updates *update.Updater) (*mcp.Server, error) {
 	cfg, err := store.Current()
 	if err != nil {
 		return nil, err
@@ -44,6 +46,7 @@ func New(store *config.Store, client *hc.Client, guard config.Guard, updates *up
 		hc:    client,
 		// Inside the guarded folder, so file tools can neither read nor rewrite the record.
 		log:     activity.New(client, filepath.Join(guard.Dir, "logs")),
+		spaces:  spaces,
 		updates: updates,
 		srv:     s,
 		prefix:  cfg.Tools.Prefix,

@@ -58,8 +58,15 @@ func (t *tools) machines(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}
 		out.Latest, out.HowToUpdate = s.Latest, s.HowTo
 	}
 
+	visible, err := t.spaces.Visible(ctx)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "hc-mcp: herdr-app spaces: %v\n", err)
+		out.add("herdr-app spaces: " + err.Error())
+		visible = func(string) bool { return false }
+	}
+
 	if p := cfg.Policy(""); p.Allowed {
-		out.Machines = append(out.Machines, entry("", true, "local", p))
+		out.Machines = append(out.Machines, entry("", true, "local", p, visible("")))
 	}
 
 	states := make(map[string]string)
@@ -81,18 +88,18 @@ func (t *tools) machines(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}
 	}
 
 	for _, name := range slices.Sorted(maps.Keys(states)) {
-		out.Machines = append(out.Machines, entry(name, false, states[name], cfg.Policy(name)))
+		out.Machines = append(out.Machines, entry(name, false, states[name], cfg.Policy(name), visible(name)))
 	}
 
 	return nil, out, nil
 }
 
-func entry(name string, local bool, state string, p config.Policy) machineEntry {
+func entry(name string, local bool, state string, p config.Policy, visible bool) machineEntry {
 	return machineEntry{
 		Name:               name,
 		Local:              local,
 		State:              state,
-		Visible:            p.SpaceID != "",
+		Visible:            visible,
 		Permissions:        p.Permissions,
 		DenyPaths:          nonNil(p.DenyPaths),
 		CwdRoots:           nonNil(p.CwdRoots),

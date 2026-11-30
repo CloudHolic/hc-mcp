@@ -12,6 +12,7 @@ import (
 type Config struct {
 	Owner             string                     `json:"owner"`
 	NamePrefix        string                     `json:"name_prefix"`
+	SpaceName         string                     `json:"space_name"`
 	AllowWithoutSpace bool                       `json:"allow_without_space"`
 	TimeZone          string                     `json:"time_zone"`
 	Tools             Tools                      `json:"tools"`
@@ -172,7 +173,6 @@ type MachineSettings struct {
 // while an empty list is kept as written: clearing a list is a deliberate choice,
 // not a request for the global value.
 type MachineOverride struct {
-	SpaceID            string               `json:"space_id"`
 	Permissions        *PermissionsOverride `json:"permissions"`
 	DenyPaths          *[]string            `json:"deny_paths"`
 	CwdRoots           *[]string            `json:"cwd_roots"`
@@ -186,6 +186,7 @@ func Default() *Config {
 	return &Config{
 		Owner:      "hc-mcp",
 		NamePrefix: "mcp-",
+		SpaceName:  "hc-mcp",
 		TimeZone:   "Local",
 		Tools:      Tools{Expose: "allowed"},
 		Config:     ConfigOptions{OnInvalid: "deny_all"},

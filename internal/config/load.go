@@ -56,6 +56,7 @@ func validate(c *Config) error {
 	checks := []error{
 		matches("owner", c.Owner, ownerValue),
 		matches("name_prefix", c.NamePrefix, namePrefix),
+		notBlank("space_name", c.SpaceName),
 		oneOf("tools.expose", c.Tools.Expose, "allowed", "all"),
 		matches("tools.prefix", c.Tools.Prefix, toolPrefix),
 		oneOf("config.on_invalid", c.Config.OnInvalid, "deny_all", "keep_last"),
@@ -200,6 +201,14 @@ func matches(key, v string, re *regexp.Regexp) error {
 	}
 
 	return fmt.Errorf("%s: %q must match %s", key, v, re)
+}
+
+func notBlank(key, v string) error {
+	if strings.TrimSpace(v) != "" {
+		return nil
+	}
+
+	return fmt.Errorf("%s: must not be blank", key)
 }
 
 func atLeast(key string, v, low int) error {

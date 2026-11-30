@@ -21,6 +21,7 @@ import (
 	"github.com/CloudHolic/hc-mcp/internal/hc"
 	"github.com/CloudHolic/hc-mcp/internal/herdrapp"
 	"github.com/CloudHolic/hc-mcp/internal/server"
+	"github.com/CloudHolic/hc-mcp/internal/space"
 	"github.com/CloudHolic/hc-mcp/internal/update"
 )
 
@@ -113,7 +114,13 @@ func run() error {
 		return fmt.Errorf("cannot reach hc: %w", err)
 	}
 
-	srv, err := server.New(store, client, config.Guard{Dir: dir, File: path, Exe: exe}, upd)
+	app, err := herdrapp.LookApp()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "hc-mcp: herdr-app not found on PATH; run uses only spaces made earlier:", err)
+	}
+
+	spaces := space.NewManager(dir, app, client)
+	srv, err := server.New(store, client, config.Guard{Dir: dir, File: path, Exe: exe}, spaces, upd)
 	if err != nil {
 		return err
 	}

@@ -74,10 +74,6 @@ func (t *tools) run(ctx context.Context, _ *mcp.CallToolRequest, in runInput) (*
 		return nil, runResult{}, errors.New("cmd must not be empty; omit it to start the shell")
 	}
 
-	if p.SpaceID == "" && !cfg.AllowWithoutSpace {
-		return nil, runResult{}, denied("%s has no space_id, so its terminals would not appear in herdr-app", machineLabel(in.Machine))
-	}
-
 	cwd := deref(in.Cwd)
 	if err := p.CheckCwd(cwd); err != nil {
 		return nil, runResult{}, denied("%v", err)
@@ -88,9 +84,17 @@ func (t *tools) run(ctx context.Context, _ *mcp.CallToolRequest, in runInput) (*
 		return nil, runResult{}, err
 	}
 
+	spaceID, err := t.spaces.ForRun(ctx, in.Machine, cfg.SpaceName)
+	if err != nil {
+		return nil, runResult{}, err
+	}
+	if spaceID == "" && !cfg.AllowWithoutSpace {
+		return nil, runResult{}, denied("herdr-app has no hc-mcp space for %s and can't make one now (open herdr-app, or check that herdr-app is on PATH)", machineLabel(in.Machine))
+	}
+
 	labels := map[string]string{"owner": cfg.Owner, "purpose": purpose}
-	if p.SpaceID != "" {
-		labels["herdr.space"] = p.SpaceID
+	if spaceID != "" {
+		labels["herdr.space"] = spaceID
 	}
 
 	params := hc.RunParams{Line: deref(in.Cmd), Cwd: cwd, On: in.Machine, Labels: labels}
