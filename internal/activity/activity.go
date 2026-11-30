@@ -178,8 +178,7 @@ func (l *Log) update(ctx context.Context, s config.Log, change func([]json.RawMe
 
 		_, err = l.hc.DocSet(ctx, s.Doc, trim(change(doc), s.Size), version)
 
-		var e *hc.Error
-		if !errors.As(err, &e) || e.Kind != "conflict" {
+		if e, ok := errors.AsType[*hc.Error](err); !ok || e.Kind != "conflict" {
 			return err
 		}
 	}

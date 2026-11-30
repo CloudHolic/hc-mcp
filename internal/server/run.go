@@ -163,8 +163,8 @@ func (t *tools) start(ctx context.Context, p hc.RunParams, prefix, base, onConfl
 }
 
 func nameTaken(err error) bool {
-	var e *hc.Error
-	return errors.As(err, &e) && e.Kind == "name_taken"
+	e, ok := errors.AsType[*hc.Error](err)
+	return ok && e.Kind == "name_taken"
 }
 
 // tail keeps the last n lines of out, after the blank rows a terminal screen leaves below it.
