@@ -40,6 +40,7 @@ func (t *tools) catalog() []toolDef {
 		{"file_read", onMachines(func(p config.Permissions) bool { return p.FileRead }), noMachine, fixed(fileReadDescription), register(t.fileRead)},
 		{"file_write", onMachines(func(p config.Permissions) bool { return p.FileWrite }), noMachine, fixed(fileWriteDescription), register(t.fileWrite)},
 		{"file_edit", onMachines(func(p config.Permissions) bool { return p.FileEdit }), noMachine, fixed(fileEditDescription), register(t.fileEdit)},
+		{"panel", onMachines(func(config.Permissions) bool { return true }), noMachine, fixed(panelDescription), register(t.panel)},
 		{"update", func(c *config.Config) bool { return c.Update.Tool }, "is turned off (update.tool)", fixed(updateDescription), register(t.selfUpdate)},
 	}
 }

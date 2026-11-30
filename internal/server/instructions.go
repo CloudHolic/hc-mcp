@@ -8,4 +8,5 @@ const instructions = `hc-mcp relays herdr-core (hc) so that the user can see, li
 - Commands started with run appear in herdr-app; exec does not. Use run when the user should be able to watch, and give every run a purpose that tells the user why it runs.
 - With prefer "new", start each command with run, rm the terminal once you have read its result, and kill a program that never ends when you are done with it. With prefer "reuse", keep one shell per task (run without cmd), send commands to it with until, and kill or rm it only when that task is over.
 - File tools take absolute paths only; ~ is not expanded.
+- When the user asks to open or show the hc-mcp panel, call panel.
 - Update hc-mcp only while the update tool is listed, with it or from a shell; otherwise tell the user what machines reports in how_to_update.`
