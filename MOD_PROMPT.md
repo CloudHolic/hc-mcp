@@ -11,9 +11,9 @@ You are building a herdr-app mod for hc-mcp. hc-mcp is an MCP server that gives 
 ## Before you start
 
 1. Read `~/.config/herdr-app/AGENTS.md`, `~/.config/herdr-app/herdr.d.ts` and `~/.config/herdr-app/gpui-kit.d.ts`, and follow them. They describe the herdr-app version installed here and they take precedence over anything you remember. Do not edit them.
-2. Put the mod in `~/.config/herdr-app/mods/hc-mcp/`. hc-mcp opens it by that folder name, so do not pick another one. Set `mod.json` `"place": "none"`: the mod appears only where hc-mcp or the user opens it (see "Where the mod appears").
+2. Put the mod in `~/.config/herdr-app/mods/hc-mcp/`. hc-mcp opens it by that folder name, so do not pick another one. Set `mod.json` `"place": "none"`: the mod appears where hc-mcp opens it, in the global launcher slot you set up, and in the global overlay (see "Where the mod appears").
 3. `herdr-app check` runs `init()` for real. While `checking()` is true, do not write files or run `exec` or `hc`.
-4. You are not done until `herdr-app check ~/.config/herdr-app/mods/hc-mcp` passes and the mod works in the running app. The check renders once with no live data, so also look at the mod in the app (`herdr-app shot` captures the window) to confirm what this prompt asks you to confirm there. If `spaces.json` (below) records a space for this computer whose tab is open, look at the mod there. Otherwise open a copy for testing with `herdr-app do tab.new '{"mod":"hc-mcp","props":{"machine":""}}'` and close that tab when you are done. Look at the global view with `herdr-app do mod.open '{"name":"hc-mcp"}'`, and close it with `herdr-app do overlay.close '{}'`. Do not create, close or change hc-mcp's spaces yourself.
+4. You are not done until `herdr-app check ~/.config/herdr-app/mods/hc-mcp` passes and the mod works in the running app. The check renders once with no live data, so also look at the mod in the app (`herdr-app shot` captures the window) to confirm what this prompt asks you to confirm there. If `spaces.json` (below) records a space for this computer whose tab is open, look at the mod there. Otherwise open a copy for testing with `herdr-app do tab.new '{"mod":"hc-mcp","props":{"machine":""}}'` and close that tab when you are done. Look at the global view with `herdr-app do mod.open '{"name":"hc-mcp"}'`, and close it with `herdr-app do overlay.close '{}'`. Also confirm that the always-visible global launcher appears cleanly in the window (including when the sidebar is collapsed, if placed in the sidebar) and opens the global view. Do not create, close or change hc-mcp's spaces yourself.
 
 Everything hc-mcp guarantees to the mod is in the next section. Do not read or depend on anything else about hc-mcp.
 
@@ -182,17 +182,22 @@ hc-mcp records every tool call, including refused ones. The mod reads the file l
 
 ### Where the mod appears
 
-The mod has two views. Read the props with `props()` or in `init(props, cx)` and pick the view from them:
+The mod has three views. Read the props with `props()` or in `init(props, cx)` and pick the view from them:
 
-- **Machine view**, when the props have a `machine` string. hc-mcp opens the mod this way as the first tab of each machine's hc-mcp space, with the props `{"machine": "<name>"}` (`""` for this computer).
-  - Show that machine's name at the top, then its terminals and its activity: only log entries whose `machine` is that machine. Each machine has a space of its own, so there is no control for picking another machine here.
-  - A button opens the global view as an overlay: `openOverlay({ mod: "hc-mcp", kind: "dialog", width, height })`, without a `machine` in its props.
+- **Machine view**, when the props have a `machine` string (`typeof props?.machine === "string"`). hc-mcp opens the mod this way as the first tab of each machine's hc-mcp space, with the props `{"machine": "<name>"}` (`""` for this computer).
+  - Show that machine's name at the top, then its own terminals and its activity: only log entries whose `machine` is that machine. Each machine has a space of its own—this computer is a managed machine too, not a global hub—so there is no control for picking another machine and no settings button here.
   - Do not rename or move the tab. hc-mcp names it and keeps it first.
-- **Global view**, when the props have no `machine` string. That is a copy opened with `mod.open`, which the command palette entry below runs, or the overlay that the machine view's button opens. An overlay's props hold `overlay` (its id), so do not take any props as meaning a machine view.
-  - Title it with `space_name`. Split it into two parts the user switches between: **Activity**, every log entry, including those whose `machine` is `null`; and **Settings**, as described below. It shows no terminals.
-  - In `mod.json`, add a command palette entry titled `hc-mcp settings` that runs `mod.open` with `{ "name": "hc-mcp" }`, so the global view opens from any space. Give the overlay a size that fits the settings, through `mod.json` `"overlay"` for `mod.open` and through `width` and `height` for `openOverlay`; read `~/.config/herdr-app/AGENTS.md` for what these accept, and confirm the size in the app.
+- **Global view (overlay)**, when the props have `overlay` (its overlay id), no `machine` string, and `view !== "launcher"`. That is a copy opened with `mod.open`, which the command palette entry below runs, or the dialog that the global launcher opens.
+  - Title it with `space_name`. Split it into two parts the user switches between: **Activity** (cross-machine activity log, including entries whose `machine` is `null`, as described under "Activity log") and **Settings** (as described under "Settings"). Support an optional `tab` prop (`"activity"` or `"settings"`) so the global launcher can open directly to the section the user clicked. It shows no terminals.
+  - In `mod.json`, add a command palette entry titled `hc-mcp: Settings & Activity` (with `"words": "mcp settings activity log permissions"`) that runs `mod.open` with `{ "name": "hc-mcp" }`, so the global view opens from any space. Give the overlay a size that fits the settings, through `mod.json` `"overlay"` for `mod.open` and through `width` and `height` for `openOverlay`; read `~/.config/herdr-app/AGENTS.md` for what these accept, and confirm the size in the app.
+- **Always-visible global launcher**, when `props?.view === "launcher"`, or when the props have neither a `machine` string nor `overlay` (such as a layout block without props or `herdr-app check`).
+  - Lives outside every machine space so global activity and settings are always one click away from any space.
+  - Shows a compact summary at a glance: `hc-mcp`, count of running own terminals across machines, recent global activity / `denied` or `error` count (counting `denied` attempts across all machines, including disabled or removed ones, so blocked attempts stay visible), and settings warning count. Clicking opens the Global view overlay (`openOverlay({ mod: "hc-mcp", kind: "dialog", width, height, props: { tab } })` or `run("mod.open", { name: "hc-mcp" })`).
+  - **Placement** (follow the layout rules in `~/.config/herdr-app/AGENTS.md`):
+    - Preferred spot: a compact block in the sidebar right above `sidebar-footer` (outside the spaces list, at the same global level as Herdr's own Settings), with `"props": { "view": "launcher" }`. Match the sidebar's style and collapse to an icon with a compact status/warning indicator and tooltip when the sidebar is narrow (such as `< 160` px, as `workspace-chrome` does; check via `on_size_change` or `layout()`). If the active layout has no sidebar, use an equivalent global bar or `floating` block that fits that layout.
+    - Check the active layout (`shared("layout")`). If it is a personal layout, add the launcher block to it. Never edit Herdr's shipped read-only layouts (`main`, `terminals`, `win98`) directly, because Herdr resets them on restart: if a shipped layout is active, ask the user whether to clone it (`layout.clone`) and add the sidebar launcher block to the clone, or leave the shipped layout untouched and use a persistent floating launcher window instead (`openOverlay({ mod: "hc-mcp", props: { view: "launcher" }, kind: "window", key: "hc-mcp-launcher", keep: true })`, toggled from inside the Global view and closable when `props.overlay` is set).
 - Settings exist only in the global view: they belong to hc-mcp on this computer, not to any one machine's space.
-- Several copies run at once, one per machine and maybe a global one. Each writes `config.json` as described under "Writing the settings", so they do not overwrite each other's changes.
+- Several copies run at once: the global launcher, one tab per machine, and maybe the global overlay. Each writes `config.json` as described under "Writing the settings", so they do not overwrite each other's changes.
 
 ### Settings
 
@@ -234,7 +239,12 @@ In the machine view, show that machine's own terminals, newest first.
 ### Activity log
 
 - Show the most recent 200 entries, newest first, and older ones on request: time, tool, machine, target, result, and the summary and detail on request. Show `ts` as written; it is already in the user's `time_zone`. Make `denied` and `error` stand out. Show `pending` as still running.
-- Let the user filter by result. In the global view, also let the user filter by machine, with entries whose `machine` is `null` as a choice of their own.
+- Let the user filter by result.
+- In the global view, define **active** machines as currently reachable machines: this computer (`""`) when `machines.local` is true, plus remote machines currently in `machines()` when `machines.all_remote` is true or their name is in `machines.allow`.
+  - Default the machine filter to **Active**: active machines plus entries whose `machine` is `null` (non-machine calls).
+  - When the loaded entries include calls for inactive (disabled or removed) machines that the current filter hides, show a banner above the list reporting how many inactive-machine entries are hidden, highlighting how many of them are `denied` (so blocked attempts against a disabled machine never go unnoticed), with a button to switch to **All**.
+  - Offer machine filter choices for **Active**, **All**, **No machine** (`machine: null`), each active machine, and (visually separated or muted) inactive machines that appear in the loaded log or config so the user can still inspect a specific past machine's history.
+  - Whenever an entry for an inactive machine is shown (under **All** or when filtered to that machine), mark its machine name with a subtle badge: `off` if the machine is still in `machines()`, or `removed` if it is not.
 
 ### Staying current
 
@@ -246,4 +256,4 @@ In the machine view, show that machine's own terminals, newest first.
 - Do not act for the model: the mod never starts terminals, sends input, or runs commands on its behalf. It shows, removes finished terminals and edits settings.
 - Do not make, close or change spaces or tabs. hc-mcp manages its spaces.
 - Do not change terminal labels.
-- Do not touch other mods or herdr-app's own files, and write nothing in `~/.config/hc-mcp/` other than `config.json`.
+- Do not touch other mods, Herdr's shipped read-only layouts, or Herdr's generated files (`AGENTS.md`, `*.d.ts`, `frame/`), and write nothing in `~/.config/hc-mcp/` other than `config.json`. Only edit a personal layout (or clone a shipped layout with the user's approval) to place the global launcher.
