@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"time"
 )
@@ -31,12 +32,13 @@ var helloParams = map[string]int{"generation": Generation}
 // Client runs `hc connect`. A connection answers its requests one at a time,
 // so every call gets its own process and a long wait never blocks other calls.
 type Client struct {
-	bin string
+	bin  string
+	args []string
 }
 
-// New returns a client that runs bin.
-func New(bin string) *Client {
-	return &Client{bin: bin}
+// New returns a client that runs bin with any leading args before "connect".
+func New(bin string, args ...string) *Client {
+	return &Client{bin: bin, args: slices.Clone(args)}
 }
 
 // Error is an error answer from hc.
@@ -112,7 +114,8 @@ func (c *Client) Call(ctx context.Context, method string, params, result any) er
 		params = struct{}{}
 	}
 
-	cmd := exec.CommandContext(ctx, c.bin, "connect")
+	args := append(slices.Clone(c.args), "connect")
+	cmd := exec.CommandContext(ctx, c.bin, args...)
 	cmd.WaitDelay = 2 * time.Second
 	stderr := &limitedBuffer{max: 4096}
 	cmd.Stderr = stderr

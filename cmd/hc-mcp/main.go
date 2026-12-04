@@ -47,6 +47,13 @@ func run() error {
 	hcPath := flag.String("hc", "hc", "path to the hc executable")
 	flag.Parse()
 
+	hcExplicit := false
+	flag.Visit(func(f *flag.Flag) {
+		if f.Name == "hc" {
+			hcExplicit = true
+		}
+	})
+
 	home, err := herdrapp.Home()
 	if err != nil {
 		return err
@@ -60,9 +67,44 @@ func run() error {
 		return fmt.Errorf("herdr-app is not installed (looked for %s)", home)
 	}
 
-	bin, err := exec.LookPath(*hcPath)
+	appSettings, err := herdrapp.ReadSettings(home)
 	if err != nil {
-		return fmt.Errorf("hc not found(%v); pass its path with --hc", err)
+		return err
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+
+	var (
+		client       *hc.Client
+		localHome    string
+		resolvePath  func(context.Context, string) (string, error)
+		helloTimeout = 5 * time.Second
+	)
+	if appSettings.WSL != "" {
+		target := *hcPath
+		if !hcExplicit && appSettings.Core != "" {
+			target = appSettings.Core
+		}
+
+		probeCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+		wsl, err := hc.ResolveWSL(probeCtx, appSettings.WSL, target)
+		cancel()
+		if err != nil {
+			return err
+		}
+
+		client = wsl.Client()
+		localHome = wsl.Home
+		resolvePath = wsl.WindowsPath
+		helloTimeout = 10 * time.Second
+	} else {
+		bin, err := exec.LookPath(*hcPath)
+		if err != nil {
+			return fmt.Errorf("hc not found(%v); pass its path with --hc", err)
+		}
+
+		client = hc.New(bin)
 	}
 
 	exe, err := executable()
@@ -103,11 +145,7 @@ func run() error {
 		return err
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-	defer stop()
-
-	client := hc.New(bin)
-	helloCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	helloCtx, cancel := context.WithTimeout(ctx, helloTimeout)
 	_, err = client.Hello(helloCtx)
 	cancel()
 	if err != nil {
@@ -119,8 +157,9 @@ func run() error {
 		fmt.Fprintln(os.Stderr, "hc-mcp: herdr-app not found on PATH; run uses only spaces made earlier:", err)
 	}
 
-	spaces := space.NewManager(dir, app, client)
-	srv, err := server.New(store, client, config.Guard{Dir: dir, File: path, Exe: exe}, spaces, upd)
+	spaces := space.NewManager(dir, localHome, app, client)
+	guard := config.Guard{Dir: dir, File: path, Exe: exe, Resolve: resolvePath}
+	srv, err := server.New(store, client, guard, spaces, upd)
 	if err != nil {
 		return err
 	}

@@ -52,7 +52,7 @@ type fileResult struct {
 }
 
 // openFile checks what every file tool needs before it reaches hc.
-func (t *tools) openFile(in fileInput, action string, allowed func(config.Permissions) bool) (*config.Config, notice, error) {
+func (t *tools) openFile(ctx context.Context, in fileInput, action string, allowed func(config.Permissions) bool) (*config.Config, notice, error) {
 	cfg, n, err := t.config()
 	if err != nil {
 		return nil, n, err
@@ -72,7 +72,7 @@ func (t *tools) openFile(in fileInput, action string, allowed func(config.Permis
 	}
 
 	if in.Machine == "" {
-		if err := t.guard.Check(in.Path); errors.Is(err, config.ErrProtected) {
+		if err := t.guard.Check(ctx, in.Path); errors.Is(err, config.ErrProtected) {
 			return nil, n, fmt.Errorf("%w: %w", errDenied, err)
 		} else if err != nil {
 			return nil, n, err
@@ -91,7 +91,7 @@ func (t *tools) fileRead(ctx context.Context, _ *mcp.CallToolRequest, in fileRea
 		return nil, fileReadResult{}, errors.New("offset and limit must be at least 1")
 	}
 
-	cfg, n, err := t.openFile(in.fileInput, "file_read", func(p config.Permissions) bool { return p.FileRead })
+	cfg, n, err := t.openFile(ctx, in.fileInput, "file_read", func(p config.Permissions) bool { return p.FileRead })
 	if err != nil {
 		return nil, fileReadResult{}, err
 	}
@@ -115,7 +115,7 @@ func (t *tools) fileRead(ctx context.Context, _ *mcp.CallToolRequest, in fileRea
 }
 
 func (t *tools) fileWrite(ctx context.Context, _ *mcp.CallToolRequest, in fileWriteInput) (*mcp.CallToolResult, fileResult, error) {
-	_, n, err := t.openFile(in.fileInput, "file_write", func(p config.Permissions) bool { return p.FileWrite })
+	_, n, err := t.openFile(ctx, in.fileInput, "file_write", func(p config.Permissions) bool { return p.FileWrite })
 	if err != nil {
 		return nil, fileResult{}, err
 	}
@@ -133,7 +133,7 @@ func (t *tools) fileEdit(ctx context.Context, _ *mcp.CallToolRequest, in fileEdi
 		return nil, fileResult{}, errors.New("edits must not be empty")
 	}
 
-	_, n, err := t.openFile(in.fileInput, "file_edit", func(p config.Permissions) bool { return p.FileEdit })
+	_, n, err := t.openFile(ctx, in.fileInput, "file_edit", func(p config.Permissions) bool { return p.FileEdit })
 	if err != nil {
 		return nil, fileResult{}, err
 	}

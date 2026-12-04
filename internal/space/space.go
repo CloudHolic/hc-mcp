@@ -26,17 +26,20 @@ const (
 // Manager finds, makes and shows hc-mcp's spaces. Spaces are found by the IDs it recorded,
 // never by name: a person's space can carry the same name after its folder.
 type Manager struct {
-	path string
-	app  *herdrapp.App
-	hc   *hc.Client
+	path      string
+	localHome string
+	app       *herdrapp.App
+	hc        *hc.Client
 
 	// mu keeps two calls of this process from making a space for the same machine.
 	mu sync.Mutex
 }
 
-// NewManager keeps its records in dir. A nil app means herdr-app is not on PATH.
-func NewManager(dir string, app *herdrapp.App, client *hc.Client) *Manager {
-	return &Manager{path: filepath.Join(dir, fileName), app: app, hc: client}
+// NewManager keeps its records in dir. A non-empty localHome sets the starting folder
+// for a new local space (such as the Linux home when herdr-app runs in WSL).
+// A nil app means herdr-app is not on PATH.
+func NewManager(dir, localHome string, app *herdrapp.App, client *hc.Client) *Manager {
+	return &Manager{path: filepath.Join(dir, fileName), localHome: localHome, app: app, hc: client}
 }
 
 // ForRun returns the ID for the herdr.space label of a terminal started on machine
@@ -156,9 +159,12 @@ func (m *Manager) create(ctx context.Context, machine, name string) (record, err
 	args := map[string]any{"name": name, "machine": machine, "focus": false}
 	if machine == "" {
 		// Scripts start a local space in the focused terminal's folder, which is arbitrary here.
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return record{}, err
+		home := m.localHome
+		if home == "" {
+			var err error
+			if home, err = os.UserHomeDir(); err != nil {
+				return record{}, err
+			}
 		}
 		args["folder"] = home
 	}
