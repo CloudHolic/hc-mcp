@@ -1,1 +1,281 @@
 # hc-mcp
+
+English | [한국어](README.ko.md)
+
+hc-mcp is a stdio [MCP](https://modelcontextprotocol.io) server that gives AI models access to your computer and your other machines through herdr-core (`hc`), the terminal daemon behind the [herdr](https://herdr.dev) desktop app (herdr-app).
+
+When a model opens SSH on its own, nobody sees what it does. hc-mcp routes that access through `hc` instead, so that you can:
+
+- **see it**: every terminal the model starts appears as a tab in herdr-app, in a space hc-mcp keeps for each machine;
+- **limit it**: every machine and every permission is off until you turn it on;
+- **review it**: every call, including refused ones, is written to an activity log.
+
+## Contents
+
+- [Threat model](#threat-model)
+- [Requirements](#requirements)
+- [Install](#install)
+- [Register with a client](#register-with-a-client)
+- [Getting started](#getting-started)
+- [The monitor mod](#the-monitor-mod)
+- [Tools](#tools)
+- [Configuration](#configuration)
+- [herdr-app spaces](#herdr-app-spaces)
+- [Activity log](#activity-log)
+- [Updates](#updates)
+- [Windows WSL mode](#windows-wsl-mode)
+- [Files](#files)
+- [License](#license)
+
+## Threat model
+
+hc-mcp is a **guardrail and a visibility tool for a cooperative model, not a security boundary.** A model that is determined to get around it can.
+
+What hc-mcp guarantees regardless of settings:
+
+- The file tools always refuse hc-mcp's own configuration directory (`~/.config/hc-mcp/`), the file given with `--config`, and the running hc-mcp executable. The check compares file identity, not only path strings, so short names, case changes and links are caught too.
+- Commands always run as shell lines in the target machine's shell, never as herdr-core templates.
+- Terminals hc-mcp starts never become children of the client's own terminal and never send it notifications.
+- The model cannot set terminal labels.
+- hc-mcp refuses to start when herdr-app is not installed, when `hc` speaks another protocol generation, or when `config.json` is invalid at startup.
+
+What it cannot stop:
+
+- **Label forgery.** "Own" terminals are those whose `owner` label matches the configured `owner`. Anything that can run `hc` can set that label.
+- **Shell escapes.** On a machine where `run` or `exec` is allowed, the model has a shell with that user's full rights. From there it can use `hc` to reach other terminals and machines, relabel terminals, or `cd` outside `cwd_roots`.
+- **Editing the settings.** If `run` or `exec` is allowed on this computer, a shell can edit `config.json`, so the settings no longer protect themselves.
+- **Other tools.** The client's own shell tools and plain SSH are outside hc-mcp.
+- **Links in `deny_paths`.** Path patterns are matched against the path as written; links are not followed.
+- **Launchers.** Only the real executable is protected, not a wrapper that starts it, such as a Scoop shim or an npm launcher script.
+
+hc-mcp also tells the model these rules through the MCP `instructions` and tool descriptions. Whether a client passes them to the model depends on the client.
+
+## Requirements
+
+- herdr-app installed on the same computer: its folder `~/.config/herdr-app` (or `HERDR_APP_HOME`) must exist. hc-mcp checks only that it is installed, not that it is running.
+- `hc` on `PATH`, or its path passed with `--hc`. In [WSL mode](#windows-wsl-mode), `hc` inside the WSL distribution.
+- `herdr-app` on `PATH` and its window open, so that hc-mcp can make its spaces. Without them, `run` only uses spaces made earlier (see `allow_without_space`).
+- Windows, macOS or Linux.
+
+## Install
+
+With Go:
+
+```sh
+go install github.com/CloudHolic/hc-mcp/cmd/hc-mcp@latest
+```
+
+The executable goes to `$(go env GOPATH)/bin`. Make sure that folder is on `PATH`, or register hc-mcp with its full path.
+
+Prebuilt executables are attached to each [GitHub release](https://github.com/CloudHolic/hc-mcp/releases).
+
+## Register with a client
+
+hc-mcp speaks MCP over stdio. Register the executable as a stdio server.
+
+Claude Code:
+
+```sh
+claude mcp add --scope user hc-mcp -- hc-mcp
+```
+
+Claude Desktop (`claude_desktop_config.json`), or any client that uses the same shape:
+
+```json
+{
+  "mcpServers": {
+    "hc-mcp": {
+      "command": "hc-mcp",
+      "args": []
+    }
+  }
+}
+```
+
+Command-line options:
+
+| Option | Meaning |
+|---|---|
+| `--config <path>` | Settings file. Default: `~/.config/hc-mcp/config.json`. A missing default file means every default applies; a missing file given here is an error. |
+| `--hc <path>` | The `hc` executable. Default: `hc` on `PATH`, or in WSL mode the `core` set in herdr-app's `settings.json`. |
+
+## Getting started
+
+Out of the box, hc-mcp reaches no machine, so the model sees only the `machines` tool. Turn on what you want in `~/.config/hc-mcp/config.json`. For example, to let the model run commands on the remote machine `my-server` (a name from `hc machine ls`):
+
+```json
+{
+  "machines": { "allow": ["my-server"] }
+}
+```
+
+Keys you leave out keep their defaults. With the defaults, the model can start, read, wait for, send input to and remove its own terminals on `my-server`, and read files there, except paths matching `deny_paths`. It cannot touch your own terminals, run hidden commands with `exec`, or write files.
+
+Then ask the model to call `machines`. If your client does not react to tool list changes, restart it first (see [Configuration](#configuration)).
+
+Rather than editing the file by hand, you can build the monitor mod and change settings in herdr-app.
+
+## The monitor mod
+
+[`MOD_PROMPT.md`](MOD_PROMPT.md) is a prompt for a coding agent. Give the whole file to an agent on the computer where herdr-app is installed, and it builds a herdr-app mod that:
+
+- shows, in each machine's hc-mcp space, the terminals the model started and that machine's activity;
+- adds a launcher and a command palette entry for the global view, with the activity log of every machine and every setting, including warnings for risky ones;
+- can remove itself from herdr-app (command palette: `hc-mcp: Remove mod`), keeping `~/.config/hc-mcp/`.
+
+hc-mcp writes the prompt that matches its version to `~/.config/hc-mcp/MOD_PROMPT.md` every time it starts, and overwrites edits there. To change the prompt, copy it elsewhere first. If the mod breaks after a herdr-app or hc-mcp update, give the current copy to the agent again; it updates the existing mod.
+
+## Tools
+
+Tool names below are without `tools.prefix`. A terminal is addressed as `t7` or by name on this computer, and as `<machine>/t7` or `<machine>/<name>` on another machine. A machine is named as in `hc machine ls`, and `""` is this computer.
+
+| Tool | Needs | What it does |
+|---|---|---|
+| `machines` | always listed | The machines the model may reach, what is allowed on each, the terminal preference, and the hc-mcp version. |
+| `run(machine, purpose, cmd?, cwd?, name?, wait?)` | `own.run` | Starts a terminal in the machine's hc-mcp space and waits up to `run.wait_seconds` for it. Without `cmd`, starts the machine's shell for reuse. |
+| `ls(machine?)` | `list` | Terminals with their address, name, purpose, folder, state and command. Others' terminals only where `others.list` is on. |
+| `get(terminal)`, `read(terminal, lines?)` | `read` | One terminal's details, or its screen and history. |
+| `wait(terminal, timeout?, output?)` | `wait` | Waits for a terminal to end, or to print some text. |
+| `send(terminal, text, until?, timeout?)` | `input` (and `read` with `until`) | Types a line. With `until`, waits for a marker line the command prints when it ends. |
+| `keys(terminal, keys)`, `interrupt(terminal)` | `input` | Presses keys, or interrupts the program. |
+| `kill(terminal)`, `rm(terminal)` | `kill` | Stops a terminal, or removes a finished one. |
+| `exec(machine, cmd, cwd?)` | `exec` | Runs a command and returns its output. **Not shown in herdr-app.** |
+| `file_read(machine, path, offset?, limit?)` | `file_read` | Reads a text file. |
+| `file_write(machine, path, data)` | `file_write` | Writes a file. |
+| `file_edit(machine, path, edits)` | `file_edit` | Replaces exact text in a file. |
+| `panel(machine)` | a reachable machine | Opens the machine's hc-mcp space and mod tab in herdr-app, making them if needed. |
+| `update()` | `update.tool` | Updates hc-mcp itself. |
+
+`own.*` applies to the model's own terminals and `others.*` to every other terminal. File tools take absolute paths only; `~` is not expanded.
+
+## Configuration
+
+The settings file is JSON. hc-mcp only reads it; you and the monitor mod write it. Every key, with its default:
+
+```json
+{
+  "owner": "hc-mcp",
+  "name_prefix": "mcp-",
+  "space_name": "hc-mcp",
+  "allow_without_space": false,
+  "time_zone": "Local",
+  "tools": { "expose": "allowed", "prefix": "" },
+  "config": { "on_invalid": "deny_all" },
+  "run": { "wait_seconds": 170, "tail_lines": 50, "prefer": "new", "keep_finished": 20, "on_name_conflict": "suffix" },
+  "wait": { "default_seconds": 170 },
+  "read": { "default_lines": 200 },
+  "file_read": { "default_lines": 2000 },
+  "log": {
+    "enabled": true, "doc": "hc-mcp-log", "size": 500, "summary_chars": 200, "on_failure": "warn",
+    "files": { "enabled": true, "max_bytes": 10485760, "retention_days": 30 }
+  },
+  "update": { "check": true, "tool": false },
+  "machines": { "all_remote": false, "allow": [], "local": false },
+  "defaults": {
+    "permissions": {
+      "own": { "run": true, "read": true, "wait": true, "list": true, "input": true, "kill": true },
+      "others": { "read": false, "wait": false, "list": false, "input": false, "kill": false },
+      "exec": false, "file_read": true, "file_write": false, "file_edit": false
+    },
+    "deny_paths": [".env*", "**/.ssh/**", "*.pem", "*.key"],
+    "cwd_roots": [],
+    "cwd_roots_empty": "allow",
+    "exec_timeout_seconds": 60
+  },
+  "per_machine": {},
+  "local_machine": {},
+  "monitor": null
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `owner` | The `owner` label on terminals hc-mcp starts. Terminals with this label are the model's own. |
+| `name_prefix` | Prefix of those terminals' names. |
+| `space_name` | Name of the space hc-mcp makes for each machine. Applies to spaces made afterwards. |
+| `allow_without_space` | Let `run` start terminals when hc-mcp has no space for the machine and cannot make one. Those terminals are not shown in herdr-app. |
+| `time_zone` | Zone of every time hc-mcp writes: `"Local"`, `"UTC"` or an IANA name such as `"Asia/Seoul"`. |
+| `tools.expose` | `"allowed"` lists only tools some reachable machine allows; `"all"` lists every tool and refuses disallowed calls. |
+| `tools.prefix` | Prefix for every tool name, for clients that do not group tools by server. |
+| `config.on_invalid` | When the file becomes invalid while running: `"deny_all"` refuses every call, `"keep_last"` keeps the last valid settings. |
+| `run` | `wait_seconds`: how long `run` waits. `tail_lines`: output lines returned. `prefer`: tell the model to start a new terminal per command (`"new"`) or reuse a shell (`"reuse"`). `keep_finished`: finished own terminals kept per machine (0 keeps all). `on_name_conflict`: number a taken name (`"suffix"`) or refuse it (`"error"`). |
+| `wait`, `read`, `file_read` | Default limits of those tools. |
+| `log` | The activity log; see [Activity log](#activity-log). |
+| `update` | `check`: look for a newer release once a day. `tool`: let the model update hc-mcp. |
+| `machines` | Which machines are reachable. `local` is this computer. A remote machine is reachable when `all_remote` is true or its name is in `allow`. |
+| `defaults` | Permissions and limits on every reachable machine. `cwd_roots` limits where `run` and `exec` may start; an empty list means anywhere when `cwd_roots_empty` is `"allow"` and nowhere when it is `"deny"`. |
+| `per_machine.<name>`, `local_machine` | Override `defaults` for one remote machine, or for this computer. They take `permissions`, `deny_paths`, `cwd_roots`, `cwd_roots_empty` and `exec_timeout_seconds`. They do not make a machine reachable. |
+| `monitor` | Belongs to the monitor mod. hc-mcp ignores its contents. |
+
+Override rules:
+
+- Each permission switch is decided on its own: a switch set in the override wins, one left out comes from `defaults`.
+- A list set in the override replaces the global list. `"deny_paths": []` for a machine removes every protected pattern there.
+
+`deny_paths` patterns are split on `/`. `*`, `?` and `[...]` match within one element, `**` matches any number of elements, and a pattern that does not start with `/` matches at any depth. Windows paths are matched without regard to case. The full validation rules are in the contract section of [`MOD_PROMPT.md`](MOD_PROMPT.md). A key hc-mcp does not know makes the file invalid.
+
+### When changes apply
+
+hc-mcp checks the file before each request, so a saved change applies to the next call without a restart, with these exceptions:
+
+- `tools.prefix` applies when hc-mcp restarts.
+- Turning something **off** takes effect at once in every client, because every call is checked when it is made.
+- Turning something **on** adds tools and sends `notifications/tools/list_changed`. Clients that ignore that notice see the new tools only after they restart hc-mcp.
+- If the file is invalid when hc-mcp starts, hc-mcp exits with the error.
+
+## herdr-app spaces
+
+hc-mcp keeps one space per machine in herdr-app, named `space_name`. Its first tab holds the monitor mod, and the terminals the model starts appear as the tabs after it. hc-mcp makes the space at the first `run` on that machine, or when the model calls `panel`, and makes it again after you close it. It records the spaces in `~/.config/hc-mcp/spaces.json`.
+
+Making a space needs `herdr-app` on `PATH` and its window open. When hc-mcp cannot get a space, `run` is refused unless `allow_without_space` is on.
+
+## Activity log
+
+Every tool call is logged, including refused ones and finished terminals hc-mcp removes by itself:
+
+- in a document in the local herdr-core (`log.doc`), holding the most recent `log.size` entries;
+- in files under `~/.config/hc-mcp/logs/`, one JSON object per line, named by date in `time_zone` (`YYYY-MM-DD.jsonl`, then `YYYY-MM-DD.1.jsonl` and so on past `log.files.max_bytes`). Files older than `log.files.retention_days` are deleted.
+
+```json
+{"id":"…","ts":"2026-11-19T14:03:22.418+09:00","tool":"run","machine":"my-server","target":"my-server/t7","args_summary":"{\"cmd\":\"make test\",\"purpose\":\"run the tests\"}","result":"ok"}
+```
+
+`result` is `ok`, `denied` (refused by the settings), `error` (failed otherwise) or `pending`. `machine` is `""` for this computer and `null` for calls not about one machine. With `log.on_failure: "deny"`, hc-mcp writes a `pending` line before a call runs, refuses the call if it cannot, and writes the result under the same `id` afterwards; the last line with an `id` is that call's result. With `"warn"`, a call whose entry cannot be written still runs, with a warning.
+
+## Updates
+
+```sh
+hc-mcp update          # replace this executable with the latest release
+hc-mcp update --check  # only report whether a newer release exists
+```
+
+`hc-mcp update` works without herdr-app or `hc`. When hc-mcp was installed by a package manager or with `go install`, it does not replace itself and prints the command that updates it instead. A replaced executable is used once the clients restart hc-mcp.
+
+With `update.check` on, hc-mcp asks GitHub for the latest release once a day, and `machines` tells the model when a newer one exists and how to update, so that it can tell you. Turn `update.check` off to stop these requests. With `update.tool` on, the model may update hc-mcp itself, with the `update` tool or from a shell.
+
+## Windows WSL mode
+
+When herdr-app on Windows runs in WSL mode (`"wsl": "<distro>"` in herdr-app's `settings.json`), this computer's herdr-core runs inside that WSL distribution while the herdr-app window stays on Windows. hc-mcp follows it:
+
+- hc-mcp stays a Windows executable, and its files stay in `%USERPROFILE%\.config\hc-mcp\`.
+- At startup it reads herdr-app's `settings.json` and runs `hc` inside the distribution through `wsl.exe`. It finds `hc` from `--hc`, the `core` in `settings.json`, the distribution's `PATH`, or common install folders such as `~/.local/bin`.
+- Paths on this computer are Linux paths, such as `/home/me/project` or `/mnt/c/Users/me`.
+- After switching herdr-app into or out of WSL mode, restart the clients so that hc-mcp starts again.
+
+## Files
+
+Everything hc-mcp keeps is in `~/.config/hc-mcp/` (on Windows, `%USERPROFILE%\.config\hc-mcp\`), which hc-mcp creates at startup:
+
+| File | Written by |
+|---|---|
+| `config.json` | you and the monitor mod |
+| `logs/` | hc-mcp |
+| `spaces.json` | hc-mcp |
+| `update.json` | hc-mcp (update check cache) |
+| `MOD_PROMPT.md` | hc-mcp, at every start |
+
+To uninstall, remove the mod (command palette: `hc-mcp: Remove mod`), the executable, and this folder.
+
+## License
+
+[MIT](LICENSE)
