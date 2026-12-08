@@ -1,3 +1,7 @@
+<p align="left">
+  <img src="assets/icon.svg" alt="hc-mcp" width="56" height="56" />
+</p>
+
 # hc-mcp
 
 [English](README.md) | 한국어
@@ -120,10 +124,11 @@ Claude Desktop(`claude_desktop_config.json`) 또는 같은 형식을 쓰는 클�
 [`MOD_PROMPT.md`](MOD_PROMPT.md)는 코딩 에이전트에게 넘기는 프롬프트입니다. herdr-app이 설치된 컴퓨터에서 이 파일 전체를 에이전트에게 주면 다음 기능을 갖춘 herdr-app mod를 만들어 줍니다.
 
 - 각 머신의 hc-mcp space 첫 탭에서 모델이 띄운 터미널과 해당 머신의 활동 로그를 보여 줍니다.
-- 모든 머신의 활동 로그와 전체 설정(위험 설정 경고 포함)을 보는 전역 화면용 상시 런처와 Command Palette 항목을 추가합니다.
+- 모든 머신의 활동 로그와 전체 설정(위험 설정 경고 포함)을 보는 전역 화면용 상시 런처(미확인 `denied`/`error` 배지는 Activity를 열면 해제)와 Command Palette 항목을 추가합니다.
+- `~/.config/hc-mcp/locales/` 기반 다국어를 지원합니다(기본으로 영어·한국어가 포함되며, 새 `<lang>.json` 파일만 추가하면 mod를 다시 빌드하지 않고 언어를 추가할 수 있습니다).
 - `~/.config/hc-mcp/`를 보존한 채 herdr-app에서 mod만 깔끔하게 제거하는 동작(Command Palette: `hc-mcp: Remove mod`)을 제공합니다.
 
-hc-mcp는 시작할 때마다 현재 버전에 맞는 프롬프트를 `~/.config/hc-mcp/MOD_PROMPT.md`에 덮어씁니다. 프롬프트를 직접 고치려면 다른 곳에 복사해서 사용하세요. herdr-app이나 hc-mcp가 업데이트된 뒤 mod가 깨지면 최신 사본을 에이전트에게 다시 주면 기존 mod를 갱신합니다.
+hc-mcp는 시작할 때마다 현재 버전에 맞는 프롬프트를 `~/.config/hc-mcp/MOD_PROMPT.md`에 쓰고, 기본 언어 파일도 `~/.config/hc-mcp/locales/`에 동기화합니다(사용자가 직접 추가한 언어 파일은 보존됩니다). 프롬프트를 직접 고치려면 다른 곳에 복사해서 사용하세요. herdr-app이나 hc-mcp가 업데이트된 뒤 mod가 깨지면 최신 사본을 에이전트에게 다시 주면 기존 mod를 갱신합니다.
 
 ## 도구
 
@@ -271,6 +276,7 @@ hc-mcp가 관리하는 파일은 모두 `~/.config/hc-mcp/`(Windows는 `%USERPRO
 | `config.json` | 사용자 및 감시 mod |
 | `logs/` | hc-mcp |
 | `spaces.json` | hc-mcp |
+| `locales/` | hc-mcp (매 시작 시 기본 언어 동기화, 사용자 추가 `*.json` 보존) |
 | `update.json` | hc-mcp (업데이트 확인 캐시) |
 | `MOD_PROMPT.md` | hc-mcp (매 시작 시) |
 

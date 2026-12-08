@@ -26,6 +26,7 @@ All in `~/.config/hc-mcp/` (on Windows, `%USERPROFILE%\.config\hc-mcp\`):
 - `config.json`: the settings. hc-mcp only reads it; people and this mod write it. It may not exist, in which case every default below applies.
 - `logs/`: the activity log, described below.
 - `spaces.json`: the spaces hc-mcp made, described under "Spaces". hc-mcp writes it; the mod only reads it.
+- `locales/`: JSON translation catalogs for the mod's UI, described under "Localization". hc-mcp writes the bundled ones (`en.json`, `ko.json`, etc.) on every start and preserves any extra `*.json` files added by the user. The mod only reads this folder.
 - `update.json` and `MOD_PROMPT.md`: hc-mcp's own files. Leave them alone.
 
 On Windows when Herdr runs in WSL mode (`settings()?.wsl` is set), hc-mcp still runs on Windows and keeps these files in Windows `%USERPROFILE%\.config\hc-mcp\`, while `home()` returns the WSL Linux home and `appHome()` stays on Windows (`%USERPROFILE%\.config\herdr-app` by default). In WSL mode, locate the Windows hc-mcp folder (for example, the sibling `hc-mcp` directory next to `appHome()` when `appHome()` is under `.config`) instead of `home()`, and confirm in the running app that reading, writing, and watching that folder work under WSL.
@@ -195,7 +196,8 @@ The mod has three views. Read the props with `props()` or in `init(props, cx)` a
   - In `mod.json`, add two command palette entries: `hc-mcp: Settings & Activity` (`"command": "mod.open"`, `"args": { "name": "hc-mcp" }`, `"words": "mcp settings activity log permissions"`), so the global view opens from any space, and `hc-mcp: Remove mod` (`"command": "hc-mcp.uninstall"`, no `args`, `"words": "remove uninstall delete clean reset"`), described under "Removing the mod". Give the overlay a size that fits the settings, through `mod.json` `"overlay"` for `mod.open` and through `width` and `height` for `openOverlay`; read `~/.config/herdr-app/AGENTS.md` for what these accept, and confirm the size in the app.
 - **Always-visible global launcher**, when `props?.view === "launcher"`, or when the props have neither a `machine` string nor `overlay` (such as a layout block without props or `herdr-app check`).
   - Lives outside every machine space so global activity and settings are always one click away from any space.
-  - Shows a compact summary at a glance: `hc-mcp`, count of running own terminals across machines, recent global activity / `denied` or `error` count (counting `denied` attempts across all machines, including disabled or removed ones, so blocked attempts stay visible), and settings warning count. Clicking opens the Global view overlay (`openOverlay({ mod: "hc-mcp", kind: "dialog", width, height, props: { tab } })` or `run("mod.open", { name: "hc-mcp" })`).
+  - Shows a clean, quiet summary at a glance: the official `hc-mcp` icon (see "Icon"), `hc-mcp`, and the count of currently running own terminals across machines (or a quiet idle state when 0). Do **not** show total recent call counts or routine settings warning counts on the launcher—those warnings belong inside Settings. Show a config error indicator on the launcher only when `config.json` is invalid.
+  - For `denied` and `error` log entries, show **only unseen counts** since the user last viewed Global Activity (counting across all machines, including disabled or removed ones, so blocked attempts against disabled machines never go unnoticed). Keep the last-seen watermark (for example the latest seen entry's parsed timestamp or `id`) in `shared(...)` so opening or viewing Global Activity clears the badge immediately across every copy without writing `config.json`. When no watermark is stored yet on first launch, initialize it to the latest existing entry (or current time) so old historical logs do not light up the badge right away. Clicking opens the Global view overlay (`openOverlay({ mod: "hc-mcp", kind: "dialog", width, height, props: { tab } })` or `run("mod.open", { name: "hc-mcp" })`).
   - **Placement** (follow the layout rules in `~/.config/herdr-app/AGENTS.md`):
     - Preferred spot: a compact block in the sidebar right above `sidebar-footer` (outside the spaces list, at the same global level as Herdr's own Settings), with `"props": { "view": "launcher" }`. Match the sidebar's style and collapse to an icon with a compact status/warning indicator and tooltip when the sidebar is narrow (such as `< 160` px, as `sheet-side` and `workspace-chrome` do; check via `on_size_change` or `layout()`). If the sidebar is hidden (for example under `sidebar_button: "hide"`), the command palette entry remains available to open the global view. If the active layout has no sidebar, use an equivalent global bar or `floating` block that fits that layout.
     - Check the active layout (`shared("layout")`). If it is a personal layout, add the launcher block to it. Never edit Herdr's shipped read-only layouts (`main`, `terminals`, `win98`) directly, because Herdr resets them on restart: if a shipped layout is active, ask the user whether to clone it (`layout.clone`) and add the sidebar launcher block to the clone, or leave the shipped layout untouched and use a persistent floating launcher window instead (`openOverlay({ mod: "hc-mcp", props: { view: "launcher" }, kind: "window", key: "hc-mcp-launcher", keep: true })`, toggled from inside the Global view and closable when `props.overlay` is set).
@@ -252,7 +254,30 @@ In the machine view, show that machine's own terminals, newest first.
 ### Staying current
 
 - Terminals and spaces: rely on the live data in `herdr.d.ts`.
-- Settings, `spaces.json` and log: wait on `watchFolder` for `~/.config/hc-mcp/`, and reload what changed. Reload everything each time a watch starts, and when a batch contains the folder itself. On Windows, paths may use `\` and any case, so compare them that way. If the folder does not exist yet or the watch fails, fall back to a slow timer.
+- Settings, `spaces.json`, `locales/` and log: wait on `watchFolder` for `~/.config/hc-mcp/`, and reload what changed (including added or edited `*.json` files under `locales/`). Reload everything each time a watch starts, and when a batch contains the folder itself. On Windows, paths may use `\` and any case, so compare them that way. If the folder does not exist yet or the watch fails, fall back to a slow timer.
+
+### Icon
+
+Save the official monochrome hc-mcp glyph below to `~/.config/herdr-app/mods/hc-mcp/icon.svg` and render it with `svg("mods/hc-mcp/icon.svg")` so Herdr tints it to match both light and dark themes:
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="2.5" y="4" width="19" height="16" rx="3"/>
+  <path d="M8.5 4.25V19.75"/>
+  <circle cx="5.5" cy="9" r="1.15" fill="currentColor" stroke="none"/>
+  <path d="M11.75 9.5L14.5 12L11.75 14.5"/>
+  <path d="M15.75 14.5H18.5"/>
+</svg>
+```
+
+### Localization
+
+hc-mcp ships file-based UI translation catalogs under `~/.config/hc-mcp/locales/` (by default `en.json` and `ko.json`), written on every start. Any extra `*.json` files placed in that folder are preserved by hc-mcp so new languages can be added without modifying or rebuilding the mod.
+
+- **Catalog format**: Each `*.json` file contains `_meta` (`{ "code": "ko", "name": "한국어", "english_name": "Korean" }`) and 2-level nested string sections (`common`, `launcher`, `nav`, `machine_view`, `activity`, `settings`, `machines`, `fields`, `warnings`, `remove_dialog`). Placeholders use `{name}` syntax (for example `"{count} running"`).
+- **Dynamic discovery**: Read `~/.config/hc-mcp/locales/en.json` when building the mod so your UI strings use its keys through a `t(key, params, fallback)` helper (`section.name` lookup, falling back to `en.json`, then `fallback`). At runtime, scan `~/.config/hc-mcp/locales/` with `readdir` and load `*.json` files with `readFile` from `fs/promises` (skipping malformed files gracefully; fall back to the filename stem if `_meta.code` or `_meta.name` is missing). Reload locales when `watchFolder` reports changes under `locales/`.
+- **Language selector**: Provide a language selector in Global Settings (showing each discovered locale's `_meta.name` and code), stored under `monitor.language` in `config.json` (default `"en"`). Keep technical identifiers untranslated in every language: `hc-mcp`, `config.json`, config key names (`deny_paths`, `cwd_roots`, `tools.prefix`, `own.run`, etc.), tool names, terminal addresses, and log `result` values (`ok`, `denied`, `error`, `pending`). `mod.json` `"palette"` titles are static JSON read by Herdr and stay in English.
+- **Adding a new language (for users and coding agents)**: To add another language locally without editing mod code, copy `~/.config/hc-mcp/locales/en.json` to `~/.config/hc-mcp/locales/<code>.json`, update `_meta` (`code`, `name`, `english_name`), and translate the string values while preserving `{placeholder}` tokens and technical identifiers. The new language appears in Settings automatically and is preserved across hc-mcp startups and updates.
 
 ### Removing the mod
 
@@ -267,8 +292,8 @@ Provide a removal action so the user can cleanly strip hc-mcp's UI from herdr-ap
   2. Remove any `hc-mcp` entries (`content?.mod === "hc-mcp"`, both in `children` and in `floating`—note that `floating` items omit `"type"`) from personal layout files under `${appHome()}/layouts/`. Skip Herdr's shipped layouts (`main`, `terminals`, `win98`, or any layout listed as `"layout:<name>"` in `${appHome()}/installed.json`). Apply the updated active personal layout via `run("layout.set", { layout })` and write any other modified personal layout files with `writeTextFile`.
   3. Close open `hc-mcp` mod panes and tabs: for each pane in `panes()` with `mod === "hc-mcp"`, close its tab with `run("tab.close", { id: p.tab, confirmed: true })` when it is the tab's only pane (if that was the space's only tab, Herdr closes the empty space automatically; any space that still has running terminals stays open so terminals are not killed), or close only that pane with `run("pane.close", { pane: p.pane })` when the tab is split.
   4. If a persistent floating launcher window (`keep: true`) is open, close it with `closeOverlay` (track its overlay id in `shared(...)`) so Herdr clears its kept state.
-  5. Close any other open `hc-mcp` overlay (such as the global overlay) with `closeOverlay`, delete `${appHome()}/mods/hc-mcp/` recursively using `readdir(..., { withFileTypes: true })`, `unlink`, and `rmdir` from `fs/promises` (`fs/promises` has no `rm`), post a `notify` toast confirming removal and noting that `~/.config/hc-mcp/` (`config.json`, `logs/`, `MOD_PROMPT.md`) was preserved, and close the confirmation dialog last with `closeOverlay` so the removal task is not canceled before deletion completes.
-- **What it keeps**: Never delete `~/.config/hc-mcp/` or anything inside it (`config.json`, `logs/`, `spaces.json`, `MOD_PROMPT.md`). The user can either rebuild the mod cleanly from `~/.config/hc-mcp/MOD_PROMPT.md` with their settings intact, or remove the hc-mcp binary and `~/.config/hc-mcp/` to uninstall completely.
+  5. Close any other open `hc-mcp` overlay (such as the global overlay) with `closeOverlay`, delete `${appHome()}/mods/hc-mcp/` recursively using `readdir(..., { withFileTypes: true })`, `unlink`, and `rmdir` from `fs/promises` (`fs/promises` has no `rm`), post a `notify` toast confirming removal and noting that `~/.config/hc-mcp/` (`config.json`, `logs/`, `locales/`, `MOD_PROMPT.md`) was preserved, and close the confirmation dialog last with `closeOverlay` so the removal task is not canceled before deletion completes.
+- **What it keeps**: Never delete `~/.config/hc-mcp/` or anything inside it (`config.json`, `logs/`, `spaces.json`, `locales/`, `MOD_PROMPT.md`). The user can either rebuild the mod cleanly from `~/.config/hc-mcp/MOD_PROMPT.md` with their settings intact, or remove the hc-mcp binary and `~/.config/hc-mcp/` to uninstall completely.
 
 ## Do not
 

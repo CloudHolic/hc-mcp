@@ -132,6 +132,9 @@ func run() error {
 	if err := writeModPrompt(dir); err != nil {
 		fmt.Fprintln(os.Stderr, "hc-mcp: MOD_PROMPT.md:", err)
 	}
+	if err := writeLocales(dir); err != nil {
+		fmt.Fprintln(os.Stderr, "hc-mcp: locales:", err)
+	}
 
 	explicit := *configPath != ""
 	if explicit {

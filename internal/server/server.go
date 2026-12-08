@@ -2,11 +2,13 @@
 package server
 
 import (
+	"encoding/base64"
 	"path/filepath"
 	"sync"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	hcmcp "github.com/CloudHolic/hc-mcp"
 	"github.com/CloudHolic/hc-mcp/internal/activity"
 	"github.com/CloudHolic/hc-mcp/internal/config"
 	"github.com/CloudHolic/hc-mcp/internal/hc"
@@ -39,7 +41,16 @@ func New(store *config.Store, client *hc.Client, guard config.Guard, spaces *spa
 		return nil, err
 	}
 
-	s := mcp.NewServer(&mcp.Implementation{Name: "hc-mcp", Version: updates.Version()}, &mcp.ServerOptions{Instructions: instructions})
+	s := mcp.NewServer(&mcp.Implementation{
+		Name:       "hc-mcp",
+		Version:    updates.Version(),
+		WebsiteURL: "https://github.com/CloudHolic/hc-mcp",
+		Icons: []mcp.Icon{{
+			Source:   "data:image/svg+xml;base64," + base64.StdEncoding.EncodeToString(hcmcp.IconSVG),
+			MIMEType: "image/svg+xml",
+			Sizes:    []string{"any"},
+		}},
+	}, &mcp.ServerOptions{Instructions: instructions})
 	t := &tools{
 		store: store,
 		guard: guard,

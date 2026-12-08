@@ -1,3 +1,7 @@
+<p align="left">
+  <img src="assets/icon.svg" alt="hc-mcp" width="56" height="56" />
+</p>
+
 # hc-mcp
 
 English | [한국어](README.ko.md)
@@ -120,10 +124,11 @@ Rather than editing the file by hand, you can build the monitor mod and change s
 [`MOD_PROMPT.md`](MOD_PROMPT.md) is a prompt for a coding agent. Give the whole file to an agent on the computer where herdr-app is installed, and it builds a herdr-app mod that:
 
 - shows, in each machine's hc-mcp space, the terminals the model started and that machine's activity;
-- adds a launcher and a command palette entry for the global view, with the activity log of every machine and every setting, including warnings for risky ones;
+- adds a quiet launcher (with unseen `denied`/`error` badges that clear once you view Activity) and a command palette entry for the global view, with the activity log of every machine and every setting, including warnings for risky ones;
+- supports file-based localization from `~/.config/hc-mcp/locales/` (English and Korean ship by default; drop any additional `<lang>.json` there to add a language without rebuilding the mod);
 - can remove itself from herdr-app (command palette: `hc-mcp: Remove mod`), keeping `~/.config/hc-mcp/`.
 
-hc-mcp writes the prompt that matches its version to `~/.config/hc-mcp/MOD_PROMPT.md` every time it starts, and overwrites edits there. To change the prompt, copy it elsewhere first. If the mod breaks after a herdr-app or hc-mcp update, give the current copy to the agent again; it updates the existing mod.
+hc-mcp writes the prompt that matches its version to `~/.config/hc-mcp/MOD_PROMPT.md` and syncs the bundled locale files under `~/.config/hc-mcp/locales/` every time it starts, preserving any extra locale files you added. To change the prompt, copy it elsewhere first. If the mod breaks after a herdr-app or hc-mcp update, give the current copy to the agent again; it updates the existing mod.
 
 ## Tools
 
@@ -271,6 +276,7 @@ Everything hc-mcp keeps is in `~/.config/hc-mcp/` (on Windows, `%USERPROFILE%\.c
 | `config.json` | you and the monitor mod |
 | `logs/` | hc-mcp |
 | `spaces.json` | hc-mcp |
+| `locales/` | hc-mcp (bundled locales synced at start; user-added `*.json` preserved) |
 | `update.json` | hc-mcp (update check cache) |
 | `MOD_PROMPT.md` | hc-mcp, at every start |
 
