@@ -210,5 +210,28 @@
     "failed_title": "제거 실패",
     "toast_title": "hc-mcp mod가 제거되었습니다",
     "toast_body": "herdr-app에서 hc-mcp를 제거했습니다. ~/.config/hc-mcp/ (config.json, logs/, locales/, MOD_PROMPT.md)는 보존되었습니다."
+  },
+  "danger_zone": {
+    "title": "위험 구역",
+    "desc": "이 동작들은 되돌릴 수 없습니다.",
+    "clear_logs": "활동 기록 지우기",
+    "clear_logs_desc": "~/.config/hc-mcp/logs/의 hc-mcp 로그 파일을 모두 삭제합니다.",
+    "clear_logs_body": "{dir}의 hc-mcp 로그 파일이 모두 삭제되며 복구할 수 없습니다. 설정은 바뀌지 않으며, 로그 기록이 켜져 있는 동안 hc-mcp는 새 호출을 계속 기록합니다.",
+    "clear_logs_confirm": "기록 지우기",
+    "clearing": "지우는 중...",
+    "clear_logs_done": "로그 파일 {count}개를 삭제했습니다.",
+    "clear_logs_failed": "활동 기록을 지우지 못했습니다",
+    "exit_code": "종료 코드 {code}",
+    "executable_missing": "hc-mcp가 아직 실행 파일 경로를 기록하지 않았습니다. hc-mcp를 한 번 다시 시작한 뒤 다시 시도하세요.",
+    "reset_settings": "설정 초기화",
+    "reset_settings_desc": "hc-mcp의 모든 설정을 기본값으로 되돌립니다. monitor 아래의 mod 자체 설정은 유지됩니다.",
+    "reset_settings_body": "config.json의 모든 설정이 기본값으로 돌아갑니다. 기본값에서는 어느 머신에도 접근할 수 없습니다 (machines.local은 false, machines.allow는 비어 있음). 실행 중인 hc-mcp에는 다음 호출부터 적용됩니다.",
+    "reset_keeps_monitor": "유지: monitor (언어 등 mod 자체 설정)",
+    "reset_invalid": "config.json이 올바른 JSON이 아니어서 monitor를 유지할 수 없으며, 파일은 {}가 됩니다.",
+    "reset_confirm": "설정 초기화",
+    "resetting": "초기화하는 중...",
+    "reset_done": "설정을 기본값으로 되돌렸습니다.",
+    "reset_no_file": "config.json이 없으므로 모든 설정이 이미 기본값입니다.",
+    "remove_mod_desc": "herdr-app에서 mod를 제거합니다. ~/.config/hc-mcp/는 유지됩니다."
   }
 }

@@ -16,6 +16,11 @@ func writeModPrompt(dir string) error {
 	return writeFileIfChanged(filepath.Join(dir, "MOD_PROMPT.md"), []byte(hcmcp.ModPrompt), "MOD_PROMPT-*.md")
 }
 
+// writeExecutable records where this binary lives, so that the monitor mod can run its subcommands.
+func writeExecutable(dir, exe string) error {
+	return writeFileIfChanged(filepath.Join(dir, "executable"), []byte(exe), "executable-*")
+}
+
 // writeLocales syncs the bundled locale files under dir/locales without removing or modifying
 // extra locale files added by the user.
 func writeLocales(dir string) error {

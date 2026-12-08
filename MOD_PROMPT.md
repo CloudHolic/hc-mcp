@@ -27,6 +27,7 @@ All in `~/.config/hc-mcp/` (on Windows, `%USERPROFILE%\.config\hc-mcp\`):
 - `logs/`: the activity log, described below.
 - `spaces.json`: the spaces hc-mcp made, described under "Spaces". hc-mcp writes it; the mod only reads it.
 - `locales/`: JSON translation catalogs for the mod's UI, described under "Localization". hc-mcp writes the bundled ones (`en.json`, `ko.json`, etc.) on every start and preserves any extra `*.json` files added by the user. The mod only reads this folder.
+- `executable`: the absolute path of the hc-mcp executable, with no trailing newline. hc-mcp writes it every time its server starts. The mod only reads it, to run `clear-logs` (see "Danger Zone").
 - `update.json` and `MOD_PROMPT.md`: hc-mcp's own files. Leave them alone.
 
 On Windows when Herdr runs in WSL mode (`settings()?.wsl` is set), hc-mcp still runs on Windows and keeps these files in Windows `%USERPROFILE%\.config\hc-mcp\`, while `home()` returns the WSL Linux home and `appHome()` stays on Windows (`%USERPROFILE%\.config\herdr-app` by default). In WSL mode, locate the Windows hc-mcp folder (for example, the sibling `hc-mcp` directory next to `appHome()` when `appHome()` is under `.config`) instead of `home()`, and confirm in the running app that reading, writing, and watching that folder work under WSL.
@@ -209,6 +210,11 @@ The mod has three views. Read the props with `props()` or in `init(props, cx)` a
 - Show and edit every setting above. Remote machines come from `machines()` in `herdr.d.ts`, which leaves out temporary ones. Also show the names in `per_machine` or `machines.allow` that it does not list, marked as unknown.
 - For each machine, show what actually applies: whether it is reachable, each permission, the lists, and its space. Mark which values come from an override.
 - When a machine gets its first override of a list, start from a copy of the global list, so that adding one pattern does not silently drop the global ones. After that, what the user removes stays removed.
+- Offer a way back for every value set in the file, whether or not it equals its default. A value is a switch, a number, a string or a whole list. Use the "Use default" label (`common.use_default`) for this action.
+  - Outside `per_machine`, `local_machine` and `monitor`, the action removes the key, so its default above applies again.
+  - Inside `per_machine.<name>` and `local_machine`, it removes the key from the override, so the value from `defaults` applies again.
+  - Remove every object that the removal leaves empty, such as `run`, `permissions.others` or `per_machine.<name>`.
+  - Offer no such action for keys this prompt does not list.
 - Validate with the rules above before saving, and show the problem instead of saving an invalid file.
 - Show a warning next to each of these for as long as it is on:
   - The local machine reachable with `own.run` or `exec` on: a shell can edit `config.json`, so hc-mcp's settings no longer protect themselves.
@@ -274,10 +280,26 @@ Save the official monochrome hc-mcp glyph below to `~/.config/herdr-app/mods/hc-
 
 hc-mcp ships file-based UI translation catalogs under `~/.config/hc-mcp/locales/` (by default `en.json` and `ko.json`), written on every start. Any extra `*.json` files placed in that folder are preserved by hc-mcp so new languages can be added without modifying or rebuilding the mod.
 
-- **Catalog format**: Each `*.json` file contains `_meta` (`{ "code": "ko", "name": "한국어", "english_name": "Korean" }`) and 2-level nested string sections (`common`, `launcher`, `nav`, `machine_view`, `activity`, `settings`, `machines`, `fields`, `warnings`, `remove_dialog`). Placeholders use `{name}` syntax (for example `"{count} running"`).
+- **Catalog format**: Each `*.json` file contains `_meta` (`{ "code": "ko", "name": "한국어", "english_name": "Korean" }`) and 2-level nested string sections (`common`, `launcher`, `nav`, `machine_view`, `activity`, `settings`, `machines`, `fields`, `warnings`, `remove_dialog`, `danger_zone`). Placeholders use `{name}` syntax (for example `"{count} running"`).
 - **Dynamic discovery**: Read `~/.config/hc-mcp/locales/en.json` when building the mod so your UI strings use its keys through a `t(key, params, fallback)` helper (`section.name` lookup, falling back to `en.json`, then `fallback`). At runtime, scan `~/.config/hc-mcp/locales/` with `readdir` and load `*.json` files with `readFile` from `fs/promises` (skipping malformed files gracefully; fall back to the filename stem if `_meta.code` or `_meta.name` is missing). Reload locales when `watchFolder` reports changes under `locales/`.
 - **Language selector**: Provide a language selector in Global Settings (showing each discovered locale's `_meta.name` and code), stored under `monitor.language` in `config.json` (default `"en"`). Keep technical identifiers untranslated in every language: `hc-mcp`, `config.json`, config key names (`deny_paths`, `cwd_roots`, `tools.prefix`, `own.run`, etc.), tool names, terminal addresses, and log `result` values (`ok`, `denied`, `error`, `pending`). `mod.json` `"palette"` titles are static JSON read by Herdr and stay in English.
 - **Adding a new language (for users and coding agents)**: To add another language locally without editing mod code, copy `~/.config/hc-mcp/locales/en.json` to `~/.config/hc-mcp/locales/<code>.json`, update `_meta` (`code`, `name`, `english_name`), and translate the string values while preserving `{placeholder}` tokens and technical identifiers. The new language appears in Settings automatically and is preserved across hc-mcp startups and updates.
+
+### Danger Zone
+
+At the bottom of Settings in the global view, below every other setting and visibly apart from them (for example a separate box with a red accent), show a **Danger Zone** section with three actions. Each one opens a confirmation dialog first, and its confirm button is red. Nothing happens on a single click.
+
+1. **Clear activity log**
+   - The dialog says that every hc-mcp log file in `~/.config/hc-mcp/logs/` is deleted and cannot be restored, that settings are not changed, and that hc-mcp keeps recording new calls while logging is on.
+   - On confirm, read `executable` and run `exec(<that path>, ["clear-logs"])`. hc-mcp deletes only its own log files and prints `removed <n> log files`. If it cannot delete some files, it still deletes the rest, writes the failures to stderr and exits with code 1.
+   - On exit code 0, show how many files were removed, move the unseen `denied`/`error` watermark to now, and reload the log.
+   - If `executable` does not exist, say that hc-mcp has not recorded its path yet and that restarting hc-mcp once records it. If `exec` rejects or the exit code is not 0, show the exit code and stderr. Do not retry on your own.
+   - In WSL mode, check in the running app where the mod's local `exec` runs. `executable` holds a Windows path. If `exec` runs inside WSL, convert the path with `wslpath -u` and run it there through Windows interop.
+2. **Reset settings**
+   - The dialog says that every setting returns to its default, and that the defaults reach no machine at all (`machines.local` is false and `machines.allow` is empty). It also says that a running hc-mcp applies this from its next call, and that `monitor` (the mod's own settings, such as the language) is kept. If `config.json` is not valid JSON, it says instead that `monitor` cannot be kept and the file becomes `{}`.
+   - On confirm, write `config.json` as an object that holds only `monitor`, or `{}` when there is no `monitor` or the file is not valid JSON, with `writeTextFile` as under "Writing the settings". This also removes keys this prompt does not list.
+   - When there is no `config.json`, every setting is already at its default: disable the action and say so.
+3. **Remove hc-mcp mod**: the button described under "Removing the mod".
 
 ### Removing the mod
 
@@ -285,7 +307,7 @@ Provide a removal action so the user can cleanly strip hc-mcp's UI from herdr-ap
 
 - **Entry points**:
   - Command palette entry `hc-mcp: Remove mod` (`"command": "hc-mcp.uninstall"`, no `args`, `"words": "remove uninstall delete clean reset"`). Listen with `nextCommand()` on shown copies; when `"uninstall"` arrives, open the removal confirmation dialog (`openOverlay({ mod: "hc-mcp", props: { view: "remove" }, kind: "dialog", ... })`). Because every shown copy receives a mod command at once, deduplicate (for example with a module-level flag or timestamp) so only one dialog opens.
-  - A secondary `Remove hc-mcp mod` button at the bottom of Settings in the global view that opens the same confirmation dialog, so removal still works when no launcher or machine tab is visible (for example when the sidebar is hidden).
+  - A `Remove hc-mcp mod` button in the Danger Zone of the global view's Settings (see "Danger Zone") that opens the same confirmation dialog, so removal still works when no launcher or machine tab is visible (for example when the sidebar is hidden).
 - **Confirmation**: Always show a confirmation dialog (`props?.view === "remove"`) listing what will be removed and what will be kept, with an optional checkbox (off by default) to also clear `monitor` from `config.json`. Never remove anything on a single click.
 - **What confirmed removal does, in order**:
   1. If the user checked the option, remove the `monitor` key from `config.json` through `writeTextFile` as under "Writing the settings". Leave every other key in `config.json` intact.
@@ -297,7 +319,7 @@ Provide a removal action so the user can cleanly strip hc-mcp's UI from herdr-ap
 
 ## Do not
 
-- Do not act for the model: the mod never starts terminals, sends input, or runs commands on its behalf. It shows, removes finished terminals and edits settings.
+- Do not act for the model: the mod never starts terminals, sends input, or runs commands on its behalf. It shows, removes finished terminals, edits settings and clears the log when the user asks.
 - Do not make, close or change spaces or tabs, except closing hc-mcp's own mod tabs or panes during the user-confirmed removal action under "Removing the mod". hc-mcp manages its spaces.
 - Do not change terminal labels.
-- Do not touch other mods, Herdr's shipped read-only layouts, or Herdr's generated files (`AGENTS.md`, `*.d.ts`, `frame/`), and write nothing in `~/.config/hc-mcp/` other than `config.json`. Only edit a personal layout (or clone a shipped layout with the user's approval) to place or remove the global launcher.
+- Do not touch other mods, Herdr's shipped read-only layouts, or Herdr's generated files (`AGENTS.md`, `*.d.ts`, `frame/`), and write nothing in `~/.config/hc-mcp/` other than `config.json`. Only edit a personal layout (or clone a shipped layout with the user's approval) to place or remove the global launcher. Delete log files only with `clear-logs` as under "Danger Zone", and run no other hc-mcp command.

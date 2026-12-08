@@ -11,10 +11,42 @@ import (
 	"time"
 )
 
+// DirName is the folder, inside the hc-mcp configuration directory, that holds the archive files.
+const DirName = "logs"
+
 const dateLayout = "2006-01-02"
 
-// archiveName matches the files this package writes, and only those are ever pruned.
+// archiveName matches the files this package writes, and only those are ever deleted.
 var archiveName = regexp.MustCompile(`^(\d{4}-\d{2}-\d{2})(?:\.([1-9]\d{0,8}))?\.jsonl$`)
+
+// Clear deletes every archive file in dir and reports how many it removed. It keeps going past
+// files it cannot delete and returns their errors together.
+func Clear(dir string) (int, error) {
+	items, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+
+	n := 0
+	var errs []error
+	for _, it := range items {
+		if !archiveName.MatchString(it.Name()) || !it.Type().IsRegular() {
+			continue
+		}
+
+		if err := os.Remove(filepath.Join(dir, it.Name())); err != nil {
+			errs = append(errs, err)
+			continue
+		}
+
+		n++
+	}
+
+	return n, errors.Join(errs...)
+}
 
 // appendLine adds line to the newest archive file of day. When the line would push a non-empty file
 // past maxBytes it starts the next numbered file. The choice is made from the folder every time,

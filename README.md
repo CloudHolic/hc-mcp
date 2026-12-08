@@ -126,7 +126,9 @@ Rather than editing the file by hand, you can build the monitor mod and change s
 - shows, in each machine's hc-mcp space, the terminals the model started and that machine's activity;
 - adds a quiet launcher (with unseen `denied`/`error` badges that clear once you view Activity) and a command palette entry for the global view, with the activity log of every machine and every setting, including warnings for risky ones;
 - supports file-based localization from `~/.config/hc-mcp/locales/` (English and Korean ship by default; drop any additional `<lang>.json` there to add a language without rebuilding the mod);
-- can remove itself from herdr-app (command palette: `hc-mcp: Remove mod`), keeping `~/.config/hc-mcp/`.
+- lets you set any setting back to its default, or a machine's override back to the global value;
+- gathers clearing the activity log, resetting the settings (the mod's own `monitor` settings are kept) and removing the mod in a Danger Zone at the bottom of Settings;
+- can remove itself from herdr-app (Danger Zone, or command palette: `hc-mcp: Remove mod`), keeping `~/.config/hc-mcp/`.
 
 hc-mcp writes the prompt that matches its version to `~/.config/hc-mcp/MOD_PROMPT.md` and syncs the bundled locale files under `~/.config/hc-mcp/locales/` every time it starts, preserving any extra locale files you added. To change the prompt, copy it elsewhere first. If the mod breaks after a herdr-app or hc-mcp update, give the current copy to the agent again; it updates the existing mod.
 
@@ -247,6 +249,12 @@ Every tool call is logged, including refused ones and finished terminals hc-mcp 
 
 `result` is `ok`, `denied` (refused by the settings), `error` (failed otherwise) or `pending`. `machine` is `""` for this computer and `null` for calls not about one machine. With `log.on_failure: "deny"`, hc-mcp writes a `pending` line before a call runs, refuses the call if it cannot, and writes the result under the same `id` afterwards; the last line with an `id` is that call's result. With `"warn"`, a call whose entry cannot be written still runs, with a warning.
 
+```sh
+hc-mcp clear-logs  # delete every log file under ~/.config/hc-mcp/logs/
+```
+
+`hc-mcp clear-logs` works without herdr-app or `hc`, and the monitor mod runs it for Clear activity log. It deletes only files named as above and leaves anything else in `logs/` alone. If a file cannot be deleted, for example because another program has it open, it deletes the rest and exits with status 1. The entries in `log.doc` are not touched.
+
 ## Updates
 
 ```sh
@@ -279,6 +287,7 @@ Everything hc-mcp keeps is in `~/.config/hc-mcp/` (on Windows, `%USERPROFILE%\.c
 | `locales/` | hc-mcp (bundled locales synced at start; user-added `*.json` preserved) |
 | `update.json` | hc-mcp (update check cache) |
 | `MOD_PROMPT.md` | hc-mcp, at every start |
+| `executable` | hc-mcp, at every start (the path of the running executable, which the monitor mod uses to run `clear-logs`) |
 
 To uninstall, remove the mod (command palette: `hc-mcp: Remove mod`), the executable, and this folder.
 

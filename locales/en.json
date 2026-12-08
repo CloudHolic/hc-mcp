@@ -210,5 +210,28 @@
     "failed_title": "Removal failed",
     "toast_title": "hc-mcp mod removed",
     "toast_body": "Removed hc-mcp from herdr-app. Preserved ~/.config/hc-mcp/ (config.json, logs/, locales/, MOD_PROMPT.md)."
+  },
+  "danger_zone": {
+    "title": "Danger Zone",
+    "desc": "These actions cannot be undone.",
+    "clear_logs": "Clear activity log",
+    "clear_logs_desc": "Delete every hc-mcp log file in ~/.config/hc-mcp/logs/.",
+    "clear_logs_body": "Every hc-mcp log file in {dir} will be deleted and cannot be restored. Settings are not changed, and hc-mcp keeps recording new calls while logging is on.",
+    "clear_logs_confirm": "Clear log",
+    "clearing": "Clearing...",
+    "clear_logs_done": "Removed {count} log files.",
+    "clear_logs_failed": "Could not clear the activity log",
+    "exit_code": "Exit code {code}",
+    "executable_missing": "hc-mcp has not recorded its executable path yet. Restart hc-mcp once, then try again.",
+    "reset_settings": "Reset settings",
+    "reset_settings_desc": "Return every hc-mcp setting to its default. The mod's own settings under monitor are kept.",
+    "reset_settings_body": "Every setting in config.json returns to its default. The defaults reach no machine at all (machines.local is false and machines.allow is empty). A running hc-mcp applies this from its next call.",
+    "reset_keeps_monitor": "Kept: monitor (the mod's own settings, such as the language).",
+    "reset_invalid": "config.json is not valid JSON, so monitor cannot be kept and the file becomes {}.",
+    "reset_confirm": "Reset settings",
+    "resetting": "Resetting...",
+    "reset_done": "Settings were reset to their defaults.",
+    "reset_no_file": "config.json does not exist, so every setting is already at its default.",
+    "remove_mod_desc": "Remove the mod from herdr-app. ~/.config/hc-mcp/ is kept."
   }
 }

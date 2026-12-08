@@ -56,7 +56,7 @@ func New(store *config.Store, client *hc.Client, guard config.Guard, spaces *spa
 		guard: guard,
 		hc:    client,
 		// Inside the guarded folder, so file tools can neither read nor rewrite the record.
-		log:     activity.New(client, filepath.Join(guard.Dir, "logs")),
+		log:     activity.New(client, filepath.Join(guard.Dir, activity.DirName)),
 		spaces:  spaces,
 		updates: updates,
 		srv:     s,

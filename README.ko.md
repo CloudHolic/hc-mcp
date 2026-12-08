@@ -126,7 +126,9 @@ Claude Desktop(`claude_desktop_config.json`) 또는 같은 형식을 쓰는 클�
 - 각 머신의 hc-mcp space 첫 탭에서 모델이 띄운 터미널과 해당 머신의 활동 로그를 보여 줍니다.
 - 모든 머신의 활동 로그와 전체 설정(위험 설정 경고 포함)을 보는 전역 화면용 상시 런처(미확인 `denied`/`error` 배지는 Activity를 열면 해제)와 Command Palette 항목을 추가합니다.
 - `~/.config/hc-mcp/locales/` 기반 다국어를 지원합니다(기본으로 영어·한국어가 포함되며, 새 `<lang>.json` 파일만 추가하면 mod를 다시 빌드하지 않고 언어를 추가할 수 있습니다).
-- `~/.config/hc-mcp/`를 보존한 채 herdr-app에서 mod만 깔끔하게 제거하는 동작(Command Palette: `hc-mcp: Remove mod`)을 제공합니다.
+- 설정 항목마다 기본값으로, 머신별 재정의는 전역 값으로 되돌릴 수 있습니다.
+- 설정 화면 맨 아래 위험 구역(Danger Zone)에 활동 기록 지우기, 설정 초기화(mod 자체 설정인 `monitor`는 유지), mod 제거를 모아 둡니다.
+- `~/.config/hc-mcp/`를 보존한 채 herdr-app에서 mod만 깔끔하게 제거하는 동작(위험 구역 또는 Command Palette: `hc-mcp: Remove mod`)을 제공합니다.
 
 hc-mcp는 시작할 때마다 현재 버전에 맞는 프롬프트를 `~/.config/hc-mcp/MOD_PROMPT.md`에 쓰고, 기본 언어 파일도 `~/.config/hc-mcp/locales/`에 동기화합니다(사용자가 직접 추가한 언어 파일은 보존됩니다). 프롬프트를 직접 고치려면 다른 곳에 복사해서 사용하세요. herdr-app이나 hc-mcp가 업데이트된 뒤 mod가 깨지면 최신 사본을 에이전트에게 다시 주면 기존 mod를 갱신합니다.
 
@@ -247,6 +249,12 @@ space를 새로 만들려면 `herdr-app`이 `PATH`에 있고 앱 창이 열려 �
 
 `result`는 `ok`, `denied`(설정으로 거부), `error`(그 밖의 실패), `pending` 중 하나입니다. `machine`은 이 컴퓨터가 `""`, 특정 머신 대상이 아닌 호출은 `null`입니다. `log.on_failure`가 `"deny"`이면 호출 전에 `pending` 줄을 먼저 쓰고 쓰지 못하면 호출을 거부하며, 호출 뒤에 같은 `id`로 결과 줄을 덧붙입니다(같은 `id`의 마지막 줄이 최종 결과). `"warn"`이면 기록에 실패해도 경고와 함께 호출을 실행합니다.
 
+```sh
+hc-mcp clear-logs  # ~/.config/hc-mcp/logs/의 로그 파일을 모두 삭제
+```
+
+`hc-mcp clear-logs`는 herdr-app이나 `hc` 없이도 동작하며, 감시 mod의 활동 기록 지우기도 이 명령을 실행합니다. 위 형식의 이름을 가진 파일만 지우고 `logs/`의 다른 파일은 건드리지 않습니다. 다른 프로그램이 열고 있는 등의 이유로 지우지 못한 파일이 있으면 나머지는 지우고 종료 코드 1로 끝납니다. `log.doc`의 항목은 그대로 남습니다.
+
 ## 업데이트
 
 ```sh
@@ -279,6 +287,7 @@ hc-mcp가 관리하는 파일은 모두 `~/.config/hc-mcp/`(Windows는 `%USERPRO
 | `locales/` | hc-mcp (매 시작 시 기본 언어 동기화, 사용자 추가 `*.json` 보존) |
 | `update.json` | hc-mcp (업데이트 확인 캐시) |
 | `MOD_PROMPT.md` | hc-mcp (매 시작 시) |
+| `executable` | hc-mcp (매 시작 시, 실행 중인 실행 파일 경로. 감시 mod가 `clear-logs` 실행에 사용) |
 
 완전히 제거하려면 mod를 제거(Command Palette: `hc-mcp: Remove mod`)한 뒤 실행 파일과 이 폴더를 삭제하세요.
 

@@ -28,11 +28,18 @@ import (
 var version = "dev"
 
 func main() {
-	var err error
+	cmd := ""
+	if len(os.Args) > 1 {
+		cmd = os.Args[1]
+	}
 
-	if len(os.Args) > 1 && os.Args[1] == "update" {
+	var err error
+	switch cmd {
+	case "update":
 		err = runUpdate(os.Args[2:])
-	} else {
+	case "clear-logs":
+		err = runClearLogs(os.Args[2:])
+	default:
 		err = run()
 	}
 
@@ -134,6 +141,9 @@ func run() error {
 	}
 	if err := writeLocales(dir); err != nil {
 		fmt.Fprintln(os.Stderr, "hc-mcp: locales:", err)
+	}
+	if err := writeExecutable(dir, exe); err != nil {
+		fmt.Fprintln(os.Stderr, "hc-mcp: executable:", err)
 	}
 
 	explicit := *configPath != ""
