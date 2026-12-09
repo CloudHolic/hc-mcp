@@ -2,7 +2,7 @@
 
 English | [한국어](README.ko.md)
 
-hc-mcp is a stdio [MCP](https://modelcontextprotocol.io) server that gives AI models access to your computer and your other machines through herdr-core (`hc`), the terminal daemon behind the [herdr](https://herdr.dev) desktop app (herdr-app).
+hc-mcp is a stdio [MCP](https://modelcontextprotocol.io) server that lets AI models work on your computer and your other machines through herdr-core (`hc`), the terminal daemon behind the [herdr](https://herdr.dev) desktop app (herdr-app).
 
 When a model opens SSH on its own, nobody sees what it does. hc-mcp routes that access through `hc` instead, so that you can:
 
@@ -10,9 +10,12 @@ When a model opens SSH on its own, nobody sees what it does. hc-mcp routes that 
 - **limit it**: every machine and every permission is off until you turn it on;
 - **review it**: every call, including refused ones, is written to an activity log.
 
+![The monitor mod in an hc-mcp space: the terminals the model started, and its calls with their results, including denied and failed ones](assets/screenshot.png)
+
+hc-mcp keeps a cooperative model in view and within limits. It is not a security boundary; see [Threat model](#threat-model).
+
 ## Contents
 
-- [Threat model](#threat-model)
 - [Requirements](#requirements)
 - [Install](#install)
 - [Register with a client](#register-with-a-client)
@@ -24,31 +27,10 @@ When a model opens SSH on its own, nobody sees what it does. hc-mcp routes that 
 - [Activity log](#activity-log)
 - [Updates](#updates)
 - [Windows WSL mode](#windows-wsl-mode)
+- [Threat model](#threat-model)
 - [Files](#files)
+- [Uninstall](#uninstall)
 - [License](#license)
-
-## Threat model
-
-hc-mcp is a **guardrail and a visibility tool for a cooperative model, not a security boundary.** A model that is determined to get around it can.
-
-What hc-mcp guarantees regardless of settings:
-
-- The file tools always refuse hc-mcp's own configuration directory (`~/.config/hc-mcp/`), the file given with `--config`, and the running hc-mcp executable. The check compares file identity, not only path strings, so short names, case changes and links are caught too.
-- Commands always run as shell lines in the target machine's shell, never as herdr-core templates.
-- Terminals hc-mcp starts never become children of the client's own terminal and never send it notifications.
-- The model cannot set terminal labels.
-- hc-mcp refuses to start when herdr-app is not installed, when `hc` speaks another protocol generation, or when `config.json` is invalid at startup.
-
-What it cannot stop:
-
-- **Label forgery.** "Own" terminals are those whose `owner` label matches the configured `owner`. Anything that can run `hc` can set that label.
-- **Shell escapes.** On a machine where `run` or `exec` is allowed, the model has a shell with that user's full rights. From there it can use `hc` to reach other terminals and machines, relabel terminals, or `cd` outside `cwd_roots`.
-- **Editing the settings.** If `run` or `exec` is allowed on this computer, a shell can edit `config.json`, so the settings no longer protect themselves.
-- **Other tools.** The client's own shell tools and plain SSH are outside hc-mcp.
-- **Links in `deny_paths`.** Path patterns are matched against the path as written; links are not followed.
-- **Launchers.** Only the real executable is protected, not a wrapper that starts it, such as a Scoop shim or an npm launcher script.
-
-hc-mcp also tells the model these rules through the MCP `instructions` and tool descriptions. Whether a client passes them to the model depends on the client.
 
 ## Requirements
 
@@ -201,6 +183,8 @@ Out of the box, hc-mcp reaches no machine, so the model sees only the `machines`
 
 Keys you leave out keep their defaults. With the defaults, the model can start, read, wait for, send input to and remove its own terminals on `my-server`, and read files there, except paths matching `deny_paths`. It cannot touch your own terminals, run hidden commands with `exec`, or write files.
 
+To let the model work on this computer too, add `"local": true` to `machines`. A shell on this computer can edit hc-mcp's own settings, so consider turning off `run` there with `local_machine` (see [Threat model](#threat-model)).
+
 Then ask the model to call `machines`. If your client does not react to tool list changes, restart it first (see [Configuration](#configuration)).
 
 Rather than editing the file by hand, you can build the monitor mod and change settings in herdr-app.
@@ -209,12 +193,14 @@ Rather than editing the file by hand, you can build the monitor mod and change s
 
 [`MOD_PROMPT.md`](MOD_PROMPT.md) is a prompt for a coding agent. Give the whole file to an agent on the computer where herdr-app is installed, and it builds a herdr-app mod that:
 
-- shows, in each machine's hc-mcp space, the terminals the model started and that machine's activity;
-- adds a quiet launcher (with unseen `denied`/`error` badges that clear once you view Activity) and a command palette entry for the global view, with the activity log of every machine and every setting, including warnings for risky ones;
-- supports file-based localization from `~/.config/hc-mcp/locales/` (English and Korean ship by default; drop any additional `<lang>.json` there to add a language without rebuilding the mod);
-- lets you set any setting back to its default, or a machine's override back to the global value;
-- gathers clearing the activity log, resetting the settings (the mod's own `monitor` settings are kept) and removing the mod in a Danger Zone section of Settings;
+- shows, in the first tab of each machine's hc-mcp space, the terminals the model started and that machine's activity log;
+- adds a launcher to the sidebar and a command palette entry (`hc-mcp: Settings & Activity`) that open a global view with the activity log of every machine and every setting. The launcher counts new `denied` and `error` entries until you look at them;
+- warns about risky settings, marks the values that differ from their defaults, and sets any of them back to the default, or a machine's override back to the global value;
+- shows its text in any language under `~/.config/hc-mcp/locales/`. English and Korean ship with hc-mcp; add a `<lang>.json` there to add a language without rebuilding the mod;
+- keeps clearing the activity log, resetting the settings (the mod's own `monitor` settings are kept) and removing the mod in a Danger Zone at the end of Settings;
 - can remove itself from herdr-app (Danger Zone, or command palette: `hc-mcp: Remove mod`), keeping `~/.config/hc-mcp/`.
+
+The prompt fixes what the mod shows and does, not its exact layout, so your mod may look different from the screenshot.
 
 hc-mcp writes the prompt that matches its version to `~/.config/hc-mcp/MOD_PROMPT.md` and syncs the bundled locale files under `~/.config/hc-mcp/locales/` every time it starts, preserving any extra locale files you added. To change the prompt, copy it elsewhere first. If the mod breaks after a herdr-app or hc-mcp update, give the current copy to the agent again; it updates the existing mod.
 
@@ -361,21 +347,49 @@ When herdr-app on Windows runs in WSL mode (`"wsl": "<distro>"` in herdr-app's `
 - Paths on this computer are Linux paths, such as `/home/me/project` or `/mnt/c/Users/me`.
 - After switching herdr-app into or out of WSL mode, restart the clients so that hc-mcp starts again.
 
+## Threat model
+
+hc-mcp is a **guardrail and a visibility tool for a cooperative model, not a security boundary.** A model that is determined to get around it can.
+
+What hc-mcp guarantees regardless of settings:
+
+- The file tools always refuse hc-mcp's own configuration directory (`~/.config/hc-mcp/`), the file given with `--config`, and the running hc-mcp executable. The check compares file identity, not only path strings, so short names, case changes and links are caught too.
+- Commands always run as shell lines in the target machine's shell, never as herdr-core templates.
+- Terminals hc-mcp starts never become children of the client's own terminal and never send it notifications.
+- The model cannot set terminal labels.
+- hc-mcp refuses to start when herdr-app is not installed, when `hc` speaks another protocol generation, or when `config.json` is invalid at startup.
+
+What it cannot stop:
+
+- **Label forgery.** "Own" terminals are those whose `owner` label matches the configured `owner`. Anything that can run `hc` can set that label.
+- **Shell escapes.** On a machine where `run` or `exec` is allowed, the model has a shell with that user's full rights. From there it can use `hc` to reach other terminals and machines, relabel terminals, or `cd` outside `cwd_roots`.
+- **Editing the settings.** If `run` or `exec` is allowed on this computer, a shell can edit `config.json`, so the settings no longer protect themselves.
+- **Other tools.** The client's own shell tools and plain SSH are outside hc-mcp.
+- **Links in `deny_paths`.** Path patterns are matched against the path as written; links are not followed.
+- **Launchers.** Only the real executable is protected, not a wrapper that starts it, such as a Scoop shim or an npm launcher script.
+
+hc-mcp also tells the model these rules through the MCP `instructions` and tool descriptions. Whether a client passes them to the model depends on the client.
+
 ## Files
 
 Everything hc-mcp keeps is in `~/.config/hc-mcp/` (on Windows, `%USERPROFILE%\.config\hc-mcp\`), which hc-mcp creates at startup:
 
-| File | Written by |
-|---|---|
-| `config.json` | you and the monitor mod |
-| `logs/` | hc-mcp |
-| `spaces.json` | hc-mcp |
-| `locales/` | hc-mcp (bundled locales synced at start; user-added `*.json` preserved) |
-| `update.json` | hc-mcp (update check cache) |
-| `MOD_PROMPT.md` | hc-mcp, at every start |
-| `executable` | hc-mcp, at every start (the path of the running executable, which the monitor mod uses to run `clear-logs`) |
+| File | Written by | Contents |
+|---|---|---|
+| `config.json` | you and the monitor mod | The settings. |
+| `logs/` | hc-mcp | The activity log files. |
+| `spaces.json` | hc-mcp | The hc-mcp space and mod tab of each machine. |
+| `locales/` | hc-mcp, at every start | The monitor mod's translations. Bundled files are updated; files you added are kept. |
+| `MOD_PROMPT.md` | hc-mcp, at every start | The prompt for the monitor mod. |
+| `executable` | hc-mcp, at every start | The path of the running executable, which the monitor mod uses to run `clear-logs`. |
+| `update.json` | hc-mcp | When hc-mcp last looked for a release, and what it found. |
+| `hc-mcp` (`hc-mcp.exe`) | the install script | The executable, when installed with the install script. |
 
-To uninstall, remove the mod (command palette: `hc-mcp: Remove mod`), uninstall hc-mcp the way you installed it (after the install script, delete the executable in this folder), and delete this folder. With Homebrew, `brew uninstall --zap --cask hc-mcp` deletes this folder too.
+## Uninstall
+
+1. Remove the monitor mod (command palette: `hc-mcp: Remove mod`).
+2. Uninstall hc-mcp the way you installed it. After the install script, delete the executable in `~/.config/hc-mcp/`.
+3. Delete `~/.config/hc-mcp/`. With Homebrew, `brew uninstall --zap --cask hc-mcp` deletes it for you.
 
 ## License
 
