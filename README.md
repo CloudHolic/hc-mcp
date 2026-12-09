@@ -127,7 +127,7 @@ Rather than editing the file by hand, you can build the monitor mod and change s
 - adds a quiet launcher (with unseen `denied`/`error` badges that clear once you view Activity) and a command palette entry for the global view, with the activity log of every machine and every setting, including warnings for risky ones;
 - supports file-based localization from `~/.config/hc-mcp/locales/` (English and Korean ship by default; drop any additional `<lang>.json` there to add a language without rebuilding the mod);
 - lets you set any setting back to its default, or a machine's override back to the global value;
-- gathers clearing the activity log, resetting the settings (the mod's own `monitor` settings are kept) and removing the mod in a Danger Zone at the bottom of Settings;
+- gathers clearing the activity log, resetting the settings (the mod's own `monitor` settings are kept) and removing the mod in a Danger Zone section of Settings;
 - can remove itself from herdr-app (Danger Zone, or command palette: `hc-mcp: Remove mod`), keeping `~/.config/hc-mcp/`.
 
 hc-mcp writes the prompt that matches its version to `~/.config/hc-mcp/MOD_PROMPT.md` and syncs the bundled locale files under `~/.config/hc-mcp/locales/` every time it starts, preserving any extra locale files you added. To change the prompt, copy it elsewhere first. If the mod breaks after a herdr-app or hc-mcp update, give the current copy to the agent again; it updates the existing mod.

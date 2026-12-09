@@ -287,7 +287,7 @@ hc-mcp ships file-based UI translation catalogs under `~/.config/hc-mcp/locales/
 
 ### Danger Zone
 
-At the bottom of Settings in the global view, below every other setting and visibly apart from them (for example a separate box with a red accent), show a **Danger Zone** section with three actions. Each one opens a confirmation dialog first, and its confirm button is red. Nothing happens on a single click.
+Give the **Danger Zone** a section of its own in the global view's Settings, placed last and visibly apart from the other settings (for example with a red accent). If Settings is split into sections that the user switches between, the Danger Zone is one of them and is shown only while it is selected; do not append it to the other sections. It holds three actions. Each one opens a confirmation dialog first, and its confirm button is red. Nothing happens on a single click.
 
 1. **Clear activity log**
    - The dialog says that every hc-mcp log file in `~/.config/hc-mcp/logs/` is deleted and cannot be restored, that settings are not changed, and that hc-mcp keeps recording new calls while logging is on.

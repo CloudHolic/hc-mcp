@@ -127,7 +127,7 @@ Claude Desktop(`claude_desktop_config.json`) 또는 같은 형식을 쓰는 클�
 - 모든 머신의 활동 로그와 전체 설정(위험 설정 경고 포함)을 보는 전역 화면용 상시 런처(미확인 `denied`/`error` 배지는 Activity를 열면 해제)와 Command Palette 항목을 추가합니다.
 - `~/.config/hc-mcp/locales/` 기반 다국어를 지원합니다(기본으로 영어·한국어가 포함되며, 새 `<lang>.json` 파일만 추가하면 mod를 다시 빌드하지 않고 언어를 추가할 수 있습니다).
 - 설정 항목마다 기본값으로, 머신별 재정의는 전역 값으로 되돌릴 수 있습니다.
-- 설정 화면 맨 아래 위험 구역(Danger Zone)에 활동 기록 지우기, 설정 초기화(mod 자체 설정인 `monitor`는 유지), mod 제거를 모아 둡니다.
+- 설정의 위험 구역(Danger Zone) 섹션에 활동 기록 지우기, 설정 초기화(mod 자체 설정인 `monitor`는 유지), mod 제거를 모아 둡니다.
 - `~/.config/hc-mcp/`를 보존한 채 herdr-app에서 mod만 깔끔하게 제거하는 동작(위험 구역 또는 Command Palette: `hc-mcp: Remove mod`)을 제공합니다.
 
 hc-mcp는 시작할 때마다 현재 버전에 맞는 프롬프트를 `~/.config/hc-mcp/MOD_PROMPT.md`에 쓰고, 기본 언어 파일도 `~/.config/hc-mcp/locales/`에 동기화합니다(사용자가 직접 추가한 언어 파일은 보존됩니다). 프롬프트를 직접 고치려면 다른 곳에 복사해서 사용하세요. herdr-app이나 hc-mcp가 업데이트된 뒤 mod가 깨지면 최신 사본을 에이전트에게 다시 주면 기존 mod를 갱신합니다.
