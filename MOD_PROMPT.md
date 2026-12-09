@@ -30,7 +30,7 @@ All in `~/.config/hc-mcp/` (on Windows, `%USERPROFILE%\.config\hc-mcp\`):
 - `executable`: the absolute path of the hc-mcp executable, with no trailing newline. hc-mcp writes it every time its server starts. The mod only reads it, to run `clear-logs` (see "Danger Zone").
 - `update.json` and `MOD_PROMPT.md`: hc-mcp's own files. Leave them alone.
 
-On Windows when Herdr runs in WSL mode (`settings()?.wsl` is set), hc-mcp still runs on Windows and keeps these files in Windows `%USERPROFILE%\.config\hc-mcp\`, while `home()` returns the WSL Linux home and `appHome()` stays on Windows (`%USERPROFILE%\.config\herdr-app` by default). In WSL mode, locate the Windows hc-mcp folder (for example, the sibling `hc-mcp` directory next to `appHome()` when `appHome()` is under `.config`) instead of `home()`, and confirm in the running app that reading, writing, and watching that folder work under WSL.
+On Windows when Herdr runs in WSL mode (`settings()?.wsl` is set), hc-mcp still runs on Windows and keeps these files in Windows `%USERPROFILE%\.config\hc-mcp\`, while `home()` returns the WSL Linux home and `appHome()` stays on Windows (`%USERPROFILE%\.config\herdr-app` by default). In WSL mode, locate the Windows hc-mcp folder (for example, the sibling `hc-mcp` directory next to `appHome()` when `appHome()` is under `.config`) instead of `home()`, and confirm in the running app that reading and writing that folder work under WSL. Watching it does not; see "Staying current".
 
 hc-mcp checks `config.json` again before each tool call, so a saved change applies to the next call without a restart. Two exceptions: `tools.prefix` applies only when hc-mcp restarts, and some clients only see newly allowed tools after a restart, because they ignore the notice that the tool list changed.
 
@@ -208,9 +208,9 @@ The mod has three views. Read the props with `props()` or in `init(props, cx)` a
 ### Settings
 
 - Show and edit every setting above. Remote machines come from `machines()` in `herdr.d.ts`, which leaves out temporary ones. Also show the names in `per_machine` or `machines.allow` that it does not list, marked as unknown.
-- For each machine, show what actually applies: whether it is reachable, each permission, the lists, and its space. Mark which values come from an override.
+- For each machine, show what actually applies: whether it is reachable, each permission, the lists, and its space. Mark which values come from an override. An override that sets a value to exactly what applies without it is marked as the default (`machines.inherited`), not as an override.
 - When a machine gets its first override of a list, start from a copy of the global list, so that adding one pattern does not silently drop the global ones. After that, what the user removes stays removed.
-- Offer a way back for every value set in the file, whether or not it equals its default. A value is a switch, a number, a string or a whole list. Use the "Use default" label (`common.use_default`) for this action.
+- Offer a way back for every value set in the file that differs from what applies without it. A value is a switch, a number, a string or a whole list; two lists are equal when they hold the same entries, in any order. Use the "Use default" label (`common.use_default`) for this action. A value set to exactly what applies without it gets no such action: show it as the default.
   - Outside `per_machine`, `local_machine` and `monitor`, the action removes the key, so its default above applies again.
   - Inside `per_machine.<name>` and `local_machine`, it removes the key from the override, so the value from `defaults` applies again.
   - Remove every object that the removal leaves empty, such as `run`, `permissions.others` or `per_machine.<name>`.
@@ -261,6 +261,7 @@ In the machine view, show that machine's own terminals, newest first.
 
 - Terminals and spaces: rely on the live data in `herdr.d.ts`.
 - Settings, `spaces.json`, `locales/` and log: wait on `watchFolder` for `~/.config/hc-mcp/`, and reload what changed (including added or edited `*.json` files under `locales/`). Reload everything each time a watch starts, and when a batch contains the folder itself. On Windows, paths may use `\` and any case, so compare them that way. If the folder does not exist yet or the watch fails, fall back to a slow timer.
+- In WSL mode, `watchFolder` can wait forever without reporting a change or failing, for the Windows hc-mcp folder as well as for Linux paths. Do not rely on it there: while a view is shown, reload the settings, `spaces.json`, `locales/` and the log every 5 seconds.
 
 ### Icon
 

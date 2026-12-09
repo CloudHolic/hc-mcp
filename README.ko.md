@@ -1,8 +1,4 @@
-<p align="left">
-  <img src="assets/icon.svg" alt="hc-mcp" width="56" height="56" />
-</p>
-
-# hc-mcp
+# <img src="assets/icon.svg" alt="" width="40" height="40" align="top"> hc-mcp
 
 [English](README.md) | 한국어
 
@@ -63,7 +59,76 @@ hc-mcp는 MCP `instructions`와 도구 설명(description)으로도 위 원칙�
 
 ## 설치
 
-Go로 설치:
+아래 방법 중 하나를 고르세요. 어느 방법이든 실행 파일만 설치하며, `~/.config/hc-mcp/`는 hc-mcp가 시작할 때 직접 만듭니다.
+
+### 설치 스크립트
+
+macOS, Linux:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/CloudHolic/hc-mcp/main/install.sh | sh
+```
+
+Windows(PowerShell):
+
+```powershell
+irm https://raw.githubusercontent.com/CloudHolic/hc-mcp/main/install.ps1 | iex
+```
+
+스크립트는 최신 릴리스에서 시스템에 맞는 실행 파일을 받아 릴리스의 체크섬으로 확인한 뒤 `~/.config/hc-mcp/hc-mcp`(Windows는 `%USERPROFILE%\.config\hc-mcp\hc-mcp.exe`)에 둡니다. `PATH`는 바꾸지 않으므로 클라이언트에는 이 전체 경로로 등록하세요. 이렇게 설치한 실행 파일은 `hc-mcp update`로 교체할 수 있습니다.
+
+특정 릴리스를 설치하려면 `HC_MCP_VERSION`에 태그를 지정하세요.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/CloudHolic/hc-mcp/main/install.sh | HC_MCP_VERSION=v0.1.0 sh
+```
+
+```powershell
+$env:HC_MCP_VERSION = 'v0.1.0'; irm https://raw.githubusercontent.com/CloudHolic/hc-mcp/main/install.ps1 | iex
+```
+
+### Homebrew(macOS, Linux)
+
+```sh
+brew install --cask cloudholic/tap/hc-mcp
+```
+
+macOS에서는 cask가 quarantine 속성을 지워 Gatekeeper가 실행 파일을 막지 않게 합니다.
+
+### Scoop(Windows)
+
+```powershell
+scoop bucket add cloudholic https://github.com/CloudHolic/scoop-bucket
+scoop install hc-mcp
+```
+
+### winget(Windows)
+
+```powershell
+winget install --id CloudHolic.hc-mcp
+```
+
+### Chocolatey(Windows)
+
+```powershell
+choco install hc-mcp
+```
+
+winget과 Chocolatey는 각 저장소 관리자의 검토를 거쳐 새 버전이 올라가므로, 릴리스 후 며칠 걸릴 수 있습니다.
+
+### npm
+
+Node.js 22 이상이 있으면 미리 설치하지 않아도 클라이언트가 `npx`로 hc-mcp를 실행할 수 있습니다. [클라이언트 등록](#클라이언트-등록)을 참고하세요. 설치해서 쓰려면:
+
+```sh
+npm install -g hc-mcp
+```
+
+`sudo` 없이 자기 사용자로 설치하세요. npm 패키지에는 실행기만 들어 있습니다. 실행기는 각 버전을 처음 실행할 때 그 버전의 실행 파일을 GitHub 릴리스에서 받아 패키지에 든 체크섬으로 확인한 뒤 패키지 폴더 안에 둡니다. 그래서 첫 실행은 다운로드만큼 오래 걸리고 github.com에 접속할 수 있어야 합니다. 프록시 환경에서는 hc-mcp를 실행하는 클라이언트에 `HTTPS_PROXY`와 함께 `NODE_USE_ENV_PROXY=1`을 설정하세요(Node.js 22.21, 24.5 이상). 그렇지 않으면 Node.js가 프록시 변수를 무시합니다.
+
+hc-mcp는 [MCP Registry](https://registry.modelcontextprotocol.io)에 `io.github.CloudHolic/hc-mcp`로 등록되어 있으며, 이 npm 패키지를 가리킵니다.
+
+### Go
 
 ```sh
 go install github.com/CloudHolic/hc-mcp/cmd/hc-mcp@latest
@@ -71,11 +136,15 @@ go install github.com/CloudHolic/hc-mcp/cmd/hc-mcp@latest
 
 실행 파일은 `$(go env GOPATH)/bin`에 설치됩니다. 해당 디렉터리가 `PATH`에 들어 있는지 확인하거나, 클라이언트 등록 시 전체 경로를 지정하세요.
 
-미리 빌드된 실행 파일은 [GitHub Releases](https://github.com/CloudHolic/hc-mcp/releases)에서 받을 수 있습니다.
+### 직접 받기
+
+각 [GitHub 릴리스](https://github.com/CloudHolic/hc-mcp/releases)에 시스템별 실행 파일(단독 파일과 압축 파일)과 체크섬 파일이 있습니다.
 
 ## 클라이언트 등록
 
 hc-mcp는 stdio로 동작하는 MCP 서버입니다. 실행 파일을 stdio 서버로 등록하세요.
+
+아래 예시는 명령으로 `hc-mcp`를 쓰며, Homebrew, Scoop, winget, Chocolatey, `npm install -g`로 설치해 실행 파일이 `PATH`에 있을 때 동작합니다. 설치 스크립트를 썼다면 전체 경로를 적으세요. 예를 들어 JSON에서는 `/home/me/.config/hc-mcp/hc-mcp` 또는 `C:\\Users\\me\\.config\\hc-mcp\\hc-mcp.exe`처럼 씁니다. 클라이언트는 `~`를 펼치지 않습니다.
 
 Claude Code:
 
@@ -91,6 +160,23 @@ Claude Desktop(`claude_desktop_config.json`) 또는 같은 형식을 쓰는 클�
     "hc-mcp": {
       "command": "hc-mcp",
       "args": []
+    }
+  }
+}
+```
+
+npx로 실행하려면 명령을 `npx`, 인자를 `-y hc-mcp`로 등록하세요. npx는 hc-mcp를 시작할 때마다 최신 버전을 확인하므로, 클라이언트를 다시 시작하기만 하면 새 릴리스가 적용됩니다.
+
+```sh
+claude mcp add --scope user hc-mcp -- npx -y hc-mcp
+```
+
+```json
+{
+  "mcpServers": {
+    "hc-mcp": {
+      "command": "npx",
+      "args": ["-y", "hc-mcp"]
     }
   }
 }
@@ -262,7 +348,7 @@ hc-mcp update          # 실행 파일을 최신 릴리스로 교체
 hc-mcp update --check  # 새 릴리스가 있는지만 확인
 ```
 
-`hc-mcp update`는 herdr-app이나 `hc` 없이도 동작합니다. 패키지 관리자나 `go install`로 설치된 경우에는 스스로 교체하지 않고 해당 관리자의 업데이트 명령을 안내합니다. 교체된 실행 파일은 클라이언트가 hc-mcp를 재시작하면 적용됩니다.
+`hc-mcp update`는 herdr-app이나 `hc` 없이도 동작합니다. 패키지 관리자나 `go install`로 설치된 경우에는 스스로 교체하지 않고 해당 관리자의 업데이트 명령을 안내하며, npx로 실행 중이면 클라이언트를 다시 시작하기만 하면 됩니다. 교체된 실행 파일은 클라이언트가 hc-mcp를 재시작하면 적용됩니다.
 
 `update.check`가 켜져 있으면 하루에 한 번 GitHub에서 최신 릴리스를 확인하고, 새 버전이 있을 때 `machines` 응답에 버전과 업데이트 방법을 실어 모델이 사용자에게 알릴 수 있게 합니다. 외부 요청을 원치 않으면 `update.check`를 끄세요. `update.tool`을 켜면 모델이 `update` 도구나 셸로 직접 hc-mcp를 업데이트할 수 있습니다.
 
@@ -289,7 +375,7 @@ hc-mcp가 관리하는 파일은 모두 `~/.config/hc-mcp/`(Windows는 `%USERPRO
 | `MOD_PROMPT.md` | hc-mcp (매 시작 시) |
 | `executable` | hc-mcp (매 시작 시, 실행 중인 실행 파일 경로. 감시 mod가 `clear-logs` 실행에 사용) |
 
-완전히 제거하려면 mod를 제거(Command Palette: `hc-mcp: Remove mod`)한 뒤 실행 파일과 이 폴더를 삭제하세요.
+완전히 제거하려면 mod를 제거(Command Palette: `hc-mcp: Remove mod`)하고, 설치한 방법대로 hc-mcp를 제거한 뒤(설치 스크립트를 썼다면 이 폴더 안의 실행 파일 삭제) 이 폴더를 삭제하세요. Homebrew에서는 `brew uninstall --zap --cask hc-mcp`가 이 폴더까지 지웁니다.
 
 ## 라이선스
 

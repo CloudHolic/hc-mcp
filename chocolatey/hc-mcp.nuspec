@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>hc-mcp</id>
+    <version>0.0.0</version>
+    <title>hc-mcp</title>
+    <authors>CloudHolic</authors>
+    <owners>$owners$</owners>
+    <projectUrl>https://github.com/CloudHolic/hc-mcp</projectUrl>
+    <projectSourceUrl>https://github.com/CloudHolic/hc-mcp</projectSourceUrl>
+    <packageSourceUrl>https://github.com/CloudHolic/hc-mcp/tree/main/chocolatey</packageSourceUrl>
+    <docsUrl>https://github.com/CloudHolic/hc-mcp#readme</docsUrl>
+    <bugTrackerUrl>https://github.com/CloudHolic/hc-mcp/issues</bugTrackerUrl>
+    <iconUrl>https://cdn.jsdelivr.net/gh/CloudHolic/hc-mcp@main/assets/icon.svg</iconUrl>
+    <licenseUrl>https://github.com/CloudHolic/hc-mcp/blob/main/LICENSE</licenseUrl>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <summary>$description$</summary>
+    <description>$description$</description>
+    <releaseNotes>https://github.com/CloudHolic/hc-mcp/releases/tag/$tag$</releaseNotes>
+    <tags>hc-mcp mcp herdr cli</tags>
+  </metadata>
+  <files>
+    <file src="tools\**" target="tools" />
+  </files>
+</package>

@@ -1,9 +1,7 @@
 package update
 
 import (
-	"fmt"
 	"path/filepath"
-	"runtime"
 	"strings"
 )
 
@@ -19,7 +17,6 @@ const (
 	npx        Method = "npx"
 	npm        Method = "npm"
 	goInstall  Method = "go install"
-	system     Method = "system package"
 )
 
 // detect tells the installation from where the executable lives, since each package manager keeps
@@ -42,8 +39,6 @@ func detect(exe string, module bool) Method {
 		return npm
 	case module:
 		return goInstall
-	case runtime.GOOS == "linux" && (strings.HasPrefix(p, "/usr/bin/") || strings.HasPrefix(p, "/usr/lib/")):
-		return system
 	}
 
 	return standalone
@@ -66,8 +61,6 @@ func (u *Updater) howTo(latest string) string {
 		return "npm install -g hc-mcp@latest"
 	case goInstall:
 		return "go install github.com/CloudHolic/hc-mcp/cmd/hc-mcp@" + latest
-	case system:
-		return fmt.Sprintf("install the package for this system from https://github.com/%s/releases/tag/%s, or update hc-mcp-bin with an AUR helper", repo, latest)
 	}
 
 	return `"` + u.exe + `" update`

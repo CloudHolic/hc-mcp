@@ -1,8 +1,4 @@
-<p align="left">
-  <img src="assets/icon.svg" alt="hc-mcp" width="56" height="56" />
-</p>
-
-# hc-mcp
+# <img src="assets/icon.svg" alt="" width="40" height="40" align="top"> hc-mcp
 
 English | [한국어](README.ko.md)
 
@@ -63,7 +59,76 @@ hc-mcp also tells the model these rules through the MCP `instructions` and tool 
 
 ## Install
 
-With Go:
+Pick one of the ways below. Each installs only the executable; hc-mcp creates `~/.config/hc-mcp/` itself when it starts.
+
+### Install script
+
+macOS and Linux:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/CloudHolic/hc-mcp/main/install.sh | sh
+```
+
+Windows (PowerShell):
+
+```powershell
+irm https://raw.githubusercontent.com/CloudHolic/hc-mcp/main/install.ps1 | iex
+```
+
+The script downloads the executable for your system from the latest release, checks it against the release's checksums, and puts it at `~/.config/hc-mcp/hc-mcp` (on Windows, `%USERPROFILE%\.config\hc-mcp\hc-mcp.exe`). It does not change `PATH`, so register hc-mcp with that full path. `hc-mcp update` replaces an executable installed this way.
+
+To install a particular release, set `HC_MCP_VERSION` to its tag:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/CloudHolic/hc-mcp/main/install.sh | HC_MCP_VERSION=v0.1.0 sh
+```
+
+```powershell
+$env:HC_MCP_VERSION = 'v0.1.0'; irm https://raw.githubusercontent.com/CloudHolic/hc-mcp/main/install.ps1 | iex
+```
+
+### Homebrew (macOS, Linux)
+
+```sh
+brew install --cask cloudholic/tap/hc-mcp
+```
+
+On macOS, the cask removes the quarantine attribute so that Gatekeeper lets the executable run.
+
+### Scoop (Windows)
+
+```powershell
+scoop bucket add cloudholic https://github.com/CloudHolic/scoop-bucket
+scoop install hc-mcp
+```
+
+### winget (Windows)
+
+```powershell
+winget install --id CloudHolic.hc-mcp
+```
+
+### Chocolatey (Windows)
+
+```powershell
+choco install hc-mcp
+```
+
+New versions reach winget and Chocolatey after their maintainers review them, which can take a few days after a release.
+
+### npm
+
+With Node.js 22 or later, a client can start hc-mcp through `npx` with nothing installed beforehand; see [Register with a client](#register-with-a-client). To install it instead:
+
+```sh
+npm install -g hc-mcp
+```
+
+Install it as your own user, not with `sudo`. The npm package holds only a launcher: the first time a version runs, the launcher downloads that version's executable from the GitHub release, checks it against the checksums in the package, and keeps it in the package's folder. That first start takes as long as the download and needs access to github.com. Behind a proxy, set `NODE_USE_ENV_PROXY=1` together with `HTTPS_PROXY` for the client that starts hc-mcp (Node.js 22.21, 24.5 or later); otherwise Node.js ignores the proxy variables.
+
+hc-mcp is listed in the [MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.CloudHolic/hc-mcp`, which points at this npm package.
+
+### Go
 
 ```sh
 go install github.com/CloudHolic/hc-mcp/cmd/hc-mcp@latest
@@ -71,11 +136,15 @@ go install github.com/CloudHolic/hc-mcp/cmd/hc-mcp@latest
 
 The executable goes to `$(go env GOPATH)/bin`. Make sure that folder is on `PATH`, or register hc-mcp with its full path.
 
-Prebuilt executables are attached to each [GitHub release](https://github.com/CloudHolic/hc-mcp/releases).
+### Manual download
+
+Each [GitHub release](https://github.com/CloudHolic/hc-mcp/releases) has the executable for every system, both alone and in an archive, and a checksums file.
 
 ## Register with a client
 
 hc-mcp speaks MCP over stdio. Register the executable as a stdio server.
+
+The examples below use `hc-mcp` as the command, which works when the executable is on `PATH`, as it is after Homebrew, Scoop, winget, Chocolatey or `npm install -g`. After the install script, write its full path instead, such as `/home/me/.config/hc-mcp/hc-mcp` or `C:\\Users\\me\\.config\\hc-mcp\\hc-mcp.exe` in JSON; clients do not expand `~`.
 
 Claude Code:
 
@@ -91,6 +160,23 @@ Claude Desktop (`claude_desktop_config.json`), or any client that uses the same 
     "hc-mcp": {
       "command": "hc-mcp",
       "args": []
+    }
+  }
+}
+```
+
+To start hc-mcp through npx, use `npx` as the command with `-y hc-mcp` as its arguments. npx looks for the latest version each time it starts hc-mcp, so restarting the client is enough to pick up a new release.
+
+```sh
+claude mcp add --scope user hc-mcp -- npx -y hc-mcp
+```
+
+```json
+{
+  "mcpServers": {
+    "hc-mcp": {
+      "command": "npx",
+      "args": ["-y", "hc-mcp"]
     }
   }
 }
@@ -262,7 +348,7 @@ hc-mcp update          # replace this executable with the latest release
 hc-mcp update --check  # only report whether a newer release exists
 ```
 
-`hc-mcp update` works without herdr-app or `hc`. When hc-mcp was installed by a package manager or with `go install`, it does not replace itself and prints the command that updates it instead. A replaced executable is used once the clients restart hc-mcp.
+`hc-mcp update` works without herdr-app or `hc`. When hc-mcp was installed by a package manager or with `go install`, it does not replace itself and prints the command that updates it instead; when it runs through npx, restarting the clients is enough. A replaced executable is used once the clients restart hc-mcp.
 
 With `update.check` on, hc-mcp asks GitHub for the latest release once a day, and `machines` tells the model when a newer one exists and how to update, so that it can tell you. Turn `update.check` off to stop these requests. With `update.tool` on, the model may update hc-mcp itself, with the `update` tool or from a shell.
 
@@ -289,7 +375,7 @@ Everything hc-mcp keeps is in `~/.config/hc-mcp/` (on Windows, `%USERPROFILE%\.c
 | `MOD_PROMPT.md` | hc-mcp, at every start |
 | `executable` | hc-mcp, at every start (the path of the running executable, which the monitor mod uses to run `clear-logs`) |
 
-To uninstall, remove the mod (command palette: `hc-mcp: Remove mod`), the executable, and this folder.
+To uninstall, remove the mod (command palette: `hc-mcp: Remove mod`), uninstall hc-mcp the way you installed it (after the install script, delete the executable in this folder), and delete this folder. With Homebrew, `brew uninstall --zap --cask hc-mcp` deletes this folder too.
 
 ## License
 

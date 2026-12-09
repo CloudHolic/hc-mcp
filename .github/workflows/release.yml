@@ -1,0 +1,180 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    uses: ./.github/workflows/ci.yml
+
+  goreleaser:
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Load release values
+        run: grep -E '^[A-Z_]+=' .github/release.env >> "$GITHUB_ENV"
+
+      - uses: goreleaser/goreleaser-action@v7
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAP_GITHUB_TOKEN: ${{ secrets.TAP_GITHUB_TOKEN }}
+
+  npm:
+    needs: goreleaser
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org
+
+      - name: Load release values
+        run: grep -E '^[A-Z_]+=' .github/release.env >> "$GITHUB_ENV"
+
+      - name: Assemble the package
+        working-directory: npm
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          gh release download "$GITHUB_REF_NAME" --pattern "hc-mcp_${version}_checksums.txt" --output checksums.txt
+          VERSION="$version" node -e '
+            const fs = require("node:fs");
+            const sums = new Map(fs.readFileSync("checksums.txt", "utf8").trim().split("\n").map(line => line.split(/\s+/).reverse()));
+            const out = {};
+            for (const os of ["darwin", "linux", "windows"])
+              for (const arch of ["amd64", "arm64"]) {
+                const name = `hc-mcp_${process.env.VERSION}_${os}_${arch}${os === "windows" ? ".exe" : ""}`;
+                if (!sums.has(name))
+                  throw new Error(`${name} is not in checksums.txt`);
+                out[name] = sums.get(name);
+              }
+            fs.writeFileSync("checksums.json", JSON.stringify(out, null, 2) + "\n");
+          '
+          rm checksums.txt
+          npm pkg set "version=$version" "description=$HC_MCP_DESCRIPTION"
+          cp ../README.md ../LICENSE .
+          npm pack
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: npm-package
+          path: npm/hc-mcp-*.tgz
+
+      - name: Publish
+        working-directory: npm
+        run: |
+          tag=latest
+          case "$GITHUB_REF_NAME" in *-*) tag=next ;; esac
+          npm publish hc-mcp-*.tgz --access public --tag "$tag"
+
+  chocolatey:
+    needs: goreleaser
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Load release values
+        run: grep -E '^[A-Z_]+=' .github/release.env >> "$GITHUB_ENV"
+
+      - name: Fill in the install script
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          asset="hc-mcp_${GITHUB_REF_NAME#v}_windows_amd64.zip"
+          gh release download "$GITHUB_REF_NAME" --pattern "hc-mcp_${GITHUB_REF_NAME#v}_checksums.txt" --output checksums.txt
+          sum="$(awk -v a="$asset" '$2 == a { print $1 }' checksums.txt)"
+          test -n "$sum"
+          sed -i \
+            -e "s|__URL64__|https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/${asset}|" \
+            -e "s|__CHECKSUM64__|${sum}|" \
+            chocolatey/tools/chocolateyinstall.ps1
+
+      - name: Pack and push
+        env:
+          CHOCOLATEY_API_KEY: ${{ secrets.CHOCOLATEY_API_KEY }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          choco pack chocolatey/hc-mcp.nuspec --version "$version" --outputdirectory dist \
+            "owners=$HC_MCP_CHOCOLATEY_OWNER" "description=$HC_MCP_DESCRIPTION" "tag=$GITHUB_REF_NAME"
+          choco push "dist/hc-mcp.${version}.nupkg" --source https://push.chocolatey.org/ --api-key "$CHOCOLATEY_API_KEY"
+
+  registry:
+    needs: npm
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.23
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Load release values
+        run: grep -E '^[A-Z_]+=' .github/release.env >> "$GITHUB_ENV"
+
+      - uses: sigstore/cosign-installer@v4.1.4
+
+      - name: Download and verify mcp-publisher
+        run: |
+          archive="mcp-publisher_linux_amd64.tar.gz"
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl --fail --location --silent --show-error --output "$archive" "$base_url/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+          rm "$archive" "$archive.sigstore.json"
+
+      - name: Fill in server.json
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}" node -e '
+            const fs = require("node:fs");
+            const server = JSON.parse(fs.readFileSync("server.json", "utf8"));
+            server.version = process.env.VERSION;
+            server.description = process.env.HC_MCP_DESCRIPTION;
+            server.packages[0].version = process.env.VERSION;
+            fs.writeFileSync("server.json", JSON.stringify(server, null, 2) + "\n");
+          '
+
+      - run: ./mcp-publisher login github-oidc
+
+      - run: ./mcp-publisher publish

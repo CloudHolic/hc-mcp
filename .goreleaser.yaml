@@ -108,37 +108,3 @@ winget:
           name: winget-pkgs
           branch: master
     skip_upload: auto
-
-aurs:
-  - name: hc-mcp-bin
-    ids:
-      - archive
-    homepage: https://github.com/CloudHolic/hc-mcp
-    description: "{{ .Env.HC_MCP_DESCRIPTION }}"
-    maintainers:
-      - "{{ .Env.HC_MCP_MAINTAINER }}"
-    license: MIT
-    private_key: "{{ .Env.AUR_KEY }}"
-    git_url: ssh://aur@aur.archlinux.org/hc-mcp-bin.git
-    package: |-
-      install -Dm755 "./hc-mcp" "${pkgdir}/usr/bin/hc-mcp"
-      install -Dm644 "./LICENSE" "${pkgdir}/usr/share/licenses/hc-mcp/LICENSE"
-    skip_upload: auto
-
-nfpms:
-  - ids:
-      - hc-mcp
-    package_name: hc-mcp
-    file_name_template: "{{ .ConventionalFileName }}"
-    formats:
-      - deb
-      - rpm
-      - apk
-      - archlinux
-    homepage: https://github.com/CloudHolic/hc-mcp
-    maintainer: "{{ .Env.HC_MCP_MAINTAINER }}"
-    description: "{{ .Env.HC_MCP_DESCRIPTION }}"
-    license: MIT
-    contents:
-      - src: LICENSE
-        dst: /usr/share/licenses/hc-mcp/LICENSE
