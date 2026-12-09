@@ -1,0 +1,23 @@
+{
+	"name": "hc-mcp",
+	"version": "0.0.0",
+	"description": "",
+	"license": "MIT",
+	"homepage": "https://github.com/CloudHolic/hc-mcp",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/CloudHolic/hc-mcp.git"
+	},
+	"bugs": "https://github.com/CloudHolic/hc-mcp/issues",
+	"mcpName": "io.github.CloudHolic/hc-mcp",
+	"bin": {
+		"hc-mcp": "bin/hc-mcp.js"
+	},
+	"files": [
+		"bin/hc-mcp.js",
+		"checksums.json"
+	],
+	"engines": {
+		"node": ">=22"
+	}
+}

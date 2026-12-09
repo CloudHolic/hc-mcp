@@ -16,6 +16,7 @@ const (
 	scoop      Method = "scoop"
 	winget     Method = "winget"
 	chocolatey Method = "chocolatey"
+	npx        Method = "npx"
 	npm        Method = "npm"
 	goInstall  Method = "go install"
 	system     Method = "system package"
@@ -35,6 +36,8 @@ func detect(exe string, module bool) Method {
 		return winget
 	case strings.Contains(p, "/chocolatey/lib/"):
 		return chocolatey
+	case strings.Contains(p, "/_npx/"):
+		return npx
 	case strings.Contains(p, "/node_modules/"):
 		return npm
 	case module:
@@ -57,6 +60,8 @@ func (u *Updater) howTo(latest string) string {
 		return "winget upgrade --id CloudHolic.hc-mcp"
 	case chocolatey:
 		return "choco upgrade hc-mcp"
+	case npx:
+		return "restart the MCP client; npx -y hc-mcp fetches the latest release when the client starts it"
 	case npm:
 		return "npm install -g hc-mcp@latest"
 	case goInstall:

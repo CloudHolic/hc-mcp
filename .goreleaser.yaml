@@ -1,0 +1,144 @@
+version: 2
+
+project_name: hc-mcp
+
+builds:
+  - id: hc-mcp
+    main: ./cmd/hc-mcp
+    binary: hc-mcp
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - windows
+      - linux
+      - darwin
+    goarch:
+      - amd64
+      - arm64
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+
+archives:
+  - id: archive
+    ids:
+      - hc-mcp
+    formats:
+      - tar.gz
+    format_overrides:
+      - goos: windows
+        formats:
+          - zip
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+      - README.ko.md
+      - MOD_PROMPT.md
+  - id: binary
+    ids:
+      - hc-mcp
+    formats:
+      - binary
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+
+checksum:
+  name_template: "{{ .ProjectName }}_{{ .Version }}_checksums.txt"
+
+release:
+  prerelease: auto
+  extra_files:
+    - glob: MOD_PROMPT.md
+
+homebrew_casks:
+  - name: hc-mcp
+    ids:
+      - archive
+    binaries:
+      - hc-mcp
+    repository:
+      owner: CloudHolic
+      name: homebrew-tap
+      token: "{{ .Env.TAP_GITHUB_TOKEN }}"
+    homepage: https://github.com/CloudHolic/hc-mcp
+    description: "{{ .Env.HC_MCP_DESCRIPTION }}"
+    hooks:
+      post:
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/hc-mcp"]
+          end
+    zap:
+      trash:
+        - ~/.config/hc-mcp
+    skip_upload: auto
+
+scoops:
+  - name: hc-mcp
+    repository:
+      owner: CloudHolic
+      name: scoop-bucket
+      token: "{{ .Env.TAP_GITHUB_TOKEN }}"
+    homepage: https://github.com/CloudHolic/hc-mcp
+    description: "{{ .Env.HC_MCP_DESCRIPTION }}"
+    license: MIT
+    skip_upload: auto
+
+winget:
+  - name: hc-mcp
+    package_identifier: CloudHolic.hc-mcp
+    publisher: CloudHolic
+    publisher_url: https://github.com/CloudHolic
+    homepage: https://github.com/CloudHolic/hc-mcp
+    short_description: "{{ .Env.HC_MCP_DESCRIPTION }}"
+    license: MIT
+    license_url: https://github.com/CloudHolic/hc-mcp/blob/main/LICENSE
+    ids:
+      - archive
+    repository:
+      owner: CloudHolic
+      name: winget-pkgs
+      branch: "{{ .ProjectName }}-{{ .Version }}"
+      token: "{{ .Env.TAP_GITHUB_TOKEN }}"
+      pull_request:
+        enabled: true
+        base:
+          owner: microsoft
+          name: winget-pkgs
+          branch: master
+    skip_upload: auto
+
+aurs:
+  - name: hc-mcp-bin
+    ids:
+      - archive
+    homepage: https://github.com/CloudHolic/hc-mcp
+    description: "{{ .Env.HC_MCP_DESCRIPTION }}"
+    maintainers:
+      - "{{ .Env.HC_MCP_MAINTAINER }}"
+    license: MIT
+    private_key: "{{ .Env.AUR_KEY }}"
+    git_url: ssh://aur@aur.archlinux.org/hc-mcp-bin.git
+    package: |-
+      install -Dm755 "./hc-mcp" "${pkgdir}/usr/bin/hc-mcp"
+      install -Dm644 "./LICENSE" "${pkgdir}/usr/share/licenses/hc-mcp/LICENSE"
+    skip_upload: auto
+
+nfpms:
+  - ids:
+      - hc-mcp
+    package_name: hc-mcp
+    file_name_template: "{{ .ConventionalFileName }}"
+    formats:
+      - deb
+      - rpm
+      - apk
+      - archlinux
+    homepage: https://github.com/CloudHolic/hc-mcp
+    maintainer: "{{ .Env.HC_MCP_MAINTAINER }}"
+    description: "{{ .Env.HC_MCP_DESCRIPTION }}"
+    license: MIT
+    contents:
+      - src: LICENSE
+        dst: /usr/share/licenses/hc-mcp/LICENSE
