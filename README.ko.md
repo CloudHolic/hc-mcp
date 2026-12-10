@@ -1,5 +1,7 @@
 # <img src="https://raw.githubusercontent.com/CloudHolic/hc-mcp/main/assets/icon.svg" alt="" width="40" height="40" align="top"> hc-mcp
 
+[![hc-mcp — listed on Serverdex](https://serverdex.io/brand/badge.svg)](https://serverdex.io/server/io-github-cloudholic-hc-mcp?utm_source=badge)
+
 [English](README.md) | 한국어
 
 hc-mcp는 AI 모델이 이 컴퓨터와 다른 머신에서 작업하도록 중계하는 stdio [MCP](https://modelcontextprotocol.io) 서버입니다. [herdr](https://herdr.dev) 데스크톱 앱(herdr-app)의 터미널 데몬인 herdr-core(`hc`)를 거쳐 접근합니다.

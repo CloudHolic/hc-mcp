@@ -1,5 +1,7 @@
 # <img src="https://raw.githubusercontent.com/CloudHolic/hc-mcp/main/assets/icon.svg" alt="" width="40" height="40" align="top"> hc-mcp
 
+[![hc-mcp — listed on Serverdex](https://serverdex.io/brand/badge.svg)](https://serverdex.io/server/io-github-cloudholic-hc-mcp?utm_source=badge)
+
 English | [한국어](README.ko.md)
 
 hc-mcp is a stdio [MCP](https://modelcontextprotocol.io) server that lets AI models work on your computer and your other machines through herdr-core (`hc`), the terminal daemon behind the [herdr](https://herdr.dev) desktop app (herdr-app).
