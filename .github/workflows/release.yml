@@ -19,6 +19,7 @@ jobs:
   goreleaser:
     needs: check
     runs-on: ubuntu-latest
+    environment: release
     permissions:
       contents: write
     steps:
@@ -45,6 +46,7 @@ jobs:
   npm:
     needs: goreleaser
     runs-on: ubuntu-latest
+    environment: release
     permissions:
       contents: read
       id-token: write
@@ -89,17 +91,18 @@ jobs:
           name: npm-package
           path: npm/hc-mcp-*.tgz
 
-      - name: Publish
+      - name: Stage
         working-directory: npm
         run: |
           tag=latest
           case "$GITHUB_REF_NAME" in *-*) tag=next ;; esac
-          npm publish hc-mcp-*.tgz --access public --tag "$tag"
+          npm stage publish hc-mcp-*.tgz --access public --tag "$tag"
 
   chocolatey:
     needs: goreleaser
     if: ${{ !contains(github.ref_name, '-') }}
     runs-on: windows-latest
+    environment: release
     permissions:
       contents: read
     defaults:
@@ -137,12 +140,26 @@ jobs:
     needs: npm
     if: ${{ !contains(github.ref_name, '-') }}
     runs-on: ubuntu-latest
+    environment: release
     permissions:
       contents: read
       id-token: write
     env:
       MCP_PUBLISHER_VERSION: v1.8.23
     steps:
+      # The MCP Registry checks the npm package, which stays staged until a maintainer approves it.
+      - name: Wait for the npm release
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          for _ in $(seq 1 60); do
+            if npm view "hc-mcp@$version" version > /dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 60
+          done
+          echo "::error::hc-mcp@$version is not on npm yet. Approve the staged package on npmjs.com, then re-run this job."
+          exit 1
+
       - uses: actions/checkout@v7
 
       - name: Load release values
