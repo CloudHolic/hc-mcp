@@ -1,4 +1,4 @@
-# <img src="assets/icon.svg" alt="" width="40" height="40" align="top"> hc-mcp
+# <img src="https://raw.githubusercontent.com/CloudHolic/hc-mcp/main/assets/icon.svg" alt="" width="40" height="40" align="top"> hc-mcp
 
 [English](README.md) | 한국어
 
@@ -10,7 +10,7 @@ hc-mcp는 AI 모델이 이 컴퓨터와 다른 머신에서 작업하도록 중�
 - **제한하기**: 모든 머신과 권한은 사용자가 켜기 전까지 꺼져 있습니다.
 - **검토하기**: 거부된 호출까지 포함해 모든 호출이 활동 로그에 남습니다.
 
-![hc-mcp space의 감시 mod: 모델이 시작한 터미널과, 거부·실패를 포함한 호출과 그 결과](assets/screenshot.png)
+![hc-mcp space의 감시 mod: 모델이 시작한 터미널과, 거부·실패를 포함한 호출과 그 결과](https://raw.githubusercontent.com/CloudHolic/hc-mcp/main/assets/screenshot.png)
 
 hc-mcp는 협조적인 모델의 작업을 보이게 하고 범위 안에 두는 도구이며, 보안 경계가 아닙니다. [위협 모델](#위협-모델)을 참고하세요.
 

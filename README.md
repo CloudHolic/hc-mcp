@@ -1,4 +1,4 @@
-# <img src="assets/icon.svg" alt="" width="40" height="40" align="top"> hc-mcp
+# <img src="https://raw.githubusercontent.com/CloudHolic/hc-mcp/main/assets/icon.svg" alt="" width="40" height="40" align="top"> hc-mcp
 
 English | [한국어](README.ko.md)
 
@@ -10,7 +10,7 @@ When a model opens SSH on its own, nobody sees what it does. hc-mcp routes that 
 - **limit it**: every machine and every permission is off until you turn it on;
 - **review it**: every call, including refused ones, is written to an activity log.
 
-![The monitor mod in an hc-mcp space: the terminals the model started, and its calls with their results, including denied and failed ones](assets/screenshot.png)
+![The monitor mod in an hc-mcp space: the terminals the model started, and its calls with their results, including denied and failed ones](https://raw.githubusercontent.com/CloudHolic/hc-mcp/main/assets/screenshot.png)
 
 hc-mcp keeps a cooperative model in view and within limits. It is not a security boundary; see [Threat model](#threat-model).
 
