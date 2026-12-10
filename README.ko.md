@@ -1,6 +1,6 @@
 # <img src="https://raw.githubusercontent.com/CloudHolic/hc-mcp/main/assets/icon.svg" alt="" width="40" height="40" align="top"> hc-mcp
 
-[![hc-mcp — listed on Serverdex](https://serverdex.io/brand/badge.svg)](https://serverdex.io/server/io-github-cloudholic-hc-mcp?utm_source=badge)
+<a href="https://serverdex.io/server/io-github-cloudholic-hc-mcp?utm_source=badge"><img src="https://serverdex.io/brand/badge.svg" alt="hc-mcp — listed on Serverdex" width="123" height="40" loading="lazy"></a>
 
 [English](README.md) | 한국어
 
