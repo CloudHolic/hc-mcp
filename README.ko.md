@@ -43,8 +43,6 @@ hc-mcp는 협조적인 모델의 작업을 보이게 하고 범위 안에 두는
 
 ## 설치
 
-아래 방법 중 하나를 고르세요. 어느 방법이든 실행 파일만 설치하며, `~/.config/hc-mcp/`는 hc-mcp가 시작할 때 직접 만듭니다.
-
 ### 설치 스크립트
 
 macOS, Linux:
@@ -58,8 +56,6 @@ Windows(PowerShell):
 ```powershell
 irm https://raw.githubusercontent.com/CloudHolic/hc-mcp/main/install.ps1 | iex
 ```
-
-스크립트는 최신 릴리스에서 시스템에 맞는 실행 파일을 받아 릴리스의 체크섬으로 확인한 뒤 `~/.config/hc-mcp/hc-mcp`(Windows는 `%USERPROFILE%\.config\hc-mcp\hc-mcp.exe`)에 둡니다. `PATH`는 바꾸지 않으므로 클라이언트에는 이 전체 경로로 등록하세요. 이렇게 설치한 실행 파일은 `hc-mcp update`로 교체할 수 있습니다.
 
 특정 릴리스를 설치하려면 `HC_MCP_VERSION`에 태그를 지정하세요.
 
@@ -76,8 +72,6 @@ $env:HC_MCP_VERSION = 'v0.1.0'; irm https://raw.githubusercontent.com/CloudHolic
 ```sh
 brew install --cask cloudholic/tap/hc-mcp
 ```
-
-macOS에서는 cask가 quarantine 속성을 지워 Gatekeeper가 실행 파일을 막지 않게 합니다.
 
 ### Scoop(Windows)
 
@@ -98,8 +92,6 @@ winget install --id CloudHolic.hc-mcp
 choco install hc-mcp
 ```
 
-winget과 Chocolatey는 각 저장소 관리자의 검토를 거쳐 새 버전이 올라가므로, 릴리스 후 며칠 걸릴 수 있습니다.
-
 ### npm
 
 Node.js 22 이상이 있으면 미리 설치하지 않아도 클라이언트가 `npx`로 hc-mcp를 실행할 수 있습니다. [클라이언트 등록](#클라이언트-등록)을 참고하세요. 설치해서 쓰려면:
@@ -108,7 +100,7 @@ Node.js 22 이상이 있으면 미리 설치하지 않아도 클라이언트가 
 npm install -g hc-mcp
 ```
 
-`sudo` 없이 자기 사용자로 설치하세요. npm 패키지에는 실행기만 들어 있습니다. 실행기는 각 버전을 처음 실행할 때 그 버전의 실행 파일을 GitHub 릴리스에서 받아 패키지에 든 체크섬으로 확인한 뒤 패키지 폴더 안에 둡니다. 그래서 첫 실행은 다운로드만큼 오래 걸리고 github.com에 접속할 수 있어야 합니다. 프록시 환경에서는 hc-mcp를 실행하는 클라이언트에 `HTTPS_PROXY`와 함께 `NODE_USE_ENV_PROXY=1`을 설정하세요(Node.js 22.21, 24.5 이상). 그렇지 않으면 Node.js가 프록시 변수를 무시합니다.
+프록시 환경에서는 hc-mcp를 실행하는 클라이언트에 `HTTPS_PROXY`와 함께 `NODE_USE_ENV_PROXY=1`을 설정하세요(Node.js 22.21, 24.5 이상). 그렇지 않으면 Node.js가 프록시 변수를 무시합니다.
 
 hc-mcp는 [MCP Registry](https://registry.modelcontextprotocol.io)에 `io.github.CloudHolic/hc-mcp`로 등록되어 있으며, 이 npm 패키지를 가리킵니다.
 
@@ -117,8 +109,6 @@ hc-mcp는 [MCP Registry](https://registry.modelcontextprotocol.io)에 `io.github
 ```sh
 go install github.com/CloudHolic/hc-mcp/cmd/hc-mcp@latest
 ```
-
-실행 파일은 `$(go env GOPATH)/bin`에 설치됩니다. 해당 디렉터리가 `PATH`에 들어 있는지 확인하거나, 클라이언트 등록 시 전체 경로를 지정하세요.
 
 ### 직접 받기
 

@@ -43,8 +43,6 @@ hc-mcp keeps a cooperative model in view and within limits. It is not a security
 
 ## Install
 
-Pick one of the ways below. Each installs only the executable; hc-mcp creates `~/.config/hc-mcp/` itself when it starts.
-
 ### Install script
 
 macOS and Linux:
@@ -58,8 +56,6 @@ Windows (PowerShell):
 ```powershell
 irm https://raw.githubusercontent.com/CloudHolic/hc-mcp/main/install.ps1 | iex
 ```
-
-The script downloads the executable for your system from the latest release, checks it against the release's checksums, and puts it at `~/.config/hc-mcp/hc-mcp` (on Windows, `%USERPROFILE%\.config\hc-mcp\hc-mcp.exe`). It does not change `PATH`, so register hc-mcp with that full path. `hc-mcp update` replaces an executable installed this way.
 
 To install a particular release, set `HC_MCP_VERSION` to its tag:
 
@@ -76,8 +72,6 @@ $env:HC_MCP_VERSION = 'v0.1.0'; irm https://raw.githubusercontent.com/CloudHolic
 ```sh
 brew install --cask cloudholic/tap/hc-mcp
 ```
-
-On macOS, the cask removes the quarantine attribute so that Gatekeeper lets the executable run.
 
 ### Scoop (Windows)
 
@@ -98,8 +92,6 @@ winget install --id CloudHolic.hc-mcp
 choco install hc-mcp
 ```
 
-New versions reach winget and Chocolatey after their maintainers review them, which can take a few days after a release.
-
 ### npm
 
 With Node.js 22 or later, a client can start hc-mcp through `npx` with nothing installed beforehand; see [Register with a client](#register-with-a-client). To install it instead:
@@ -108,7 +100,7 @@ With Node.js 22 or later, a client can start hc-mcp through `npx` with nothing i
 npm install -g hc-mcp
 ```
 
-Install it as your own user, not with `sudo`. The npm package holds only a launcher: the first time a version runs, the launcher downloads that version's executable from the GitHub release, checks it against the checksums in the package, and keeps it in the package's folder. That first start takes as long as the download and needs access to github.com. Behind a proxy, set `NODE_USE_ENV_PROXY=1` together with `HTTPS_PROXY` for the client that starts hc-mcp (Node.js 22.21, 24.5 or later); otherwise Node.js ignores the proxy variables.
+Behind a proxy, set `NODE_USE_ENV_PROXY=1` together with `HTTPS_PROXY` for the client that starts hc-mcp (Node.js 22.21, 24.5 or later); otherwise Node.js ignores the proxy variables.
 
 hc-mcp is listed in the [MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.CloudHolic/hc-mcp`, which points at this npm package.
 
@@ -117,8 +109,6 @@ hc-mcp is listed in the [MCP Registry](https://registry.modelcontextprotocol.io)
 ```sh
 go install github.com/CloudHolic/hc-mcp/cmd/hc-mcp@latest
 ```
-
-The executable goes to `$(go env GOPATH)/bin`. Make sure that folder is on `PATH`, or register hc-mcp with its full path.
 
 ### Manual download
 
