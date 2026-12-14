@@ -12,6 +12,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 var utf8BOM = []byte{0xEF, 0xBB, 0xBF}
@@ -39,6 +41,7 @@ func Parse(data []byte) (*Config, error) {
 		return nil, errors.New("unexpected data after the top-level object")
 	}
 
+	c.DeviceName = strings.TrimSpace(c.DeviceName)
 	if err := validate(c); err != nil {
 		return nil, err
 	}
@@ -57,6 +60,7 @@ func validate(c *Config) error {
 		matches("owner", c.Owner, ownerValue),
 		matches("name_prefix", c.NamePrefix, namePrefix),
 		notBlank("space_name", c.SpaceName),
+		deviceName(c.DeviceName),
 		oneOf("tools.expose", c.Tools.Expose, "allowed", "all"),
 		matches("tools.prefix", c.Tools.Prefix, toolPrefix),
 		oneOf("config.on_invalid", c.Config.OnInvalid, "deny_all", "keep_last"),
@@ -72,8 +76,6 @@ func validate(c *Config) error {
 		atLeast("log.size", c.Log.Size, 1),
 		atLeast("log.summary_chars", c.Log.SummaryChars, 1),
 		oneOf("log.on_failure", c.Log.OnFailure, "warn", "deny"),
-		atLeast("log.files.max_bytes", c.Log.Files.MaxBytes, 1024),
-		atLeast("log.files.retention_days", c.Log.Files.RetentionDays, 1),
 		machineNames("machines.allow", c.Machines.Allow),
 		oneOf("defaults.cwd_roots_empty", c.Defaults.CwdRootsEmpty, "allow", "deny"),
 		absoluteDirs("defaults.cwd_roots", c.Defaults.CwdRoots),
@@ -121,6 +123,18 @@ func validateOverride(key string, o MachineOverride) error {
 
 	if o.ExecTimeoutSeconds != nil {
 		return between(key+".exec_timeout_seconds", *o.ExecTimeoutSeconds, 1, 600)
+	}
+
+	return nil
+}
+
+func deviceName(v string) error {
+	if utf8.RuneCountInString(v) > 64 {
+		return errors.New("device_name: must be at most 64 characters")
+	}
+
+	if strings.ContainsFunc(v, unicode.IsControl) {
+		return fmt.Errorf("device_name: %q has a control character", v)
 	}
 
 	return nil

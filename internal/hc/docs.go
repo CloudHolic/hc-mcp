@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 )
 
-// DocGet reads a document on this core. A document never written, or deleted, reads as null.
-func (c *Client) DocGet(ctx context.Context, name string) (json.RawMessage, uint64, error) {
+// DocGet reads a document on the core of machine on, or on this core when on is empty.
+// A document never written, or deleted, reads as null.
+func (c *Client) DocGet(ctx context.Context, on, name string) (json.RawMessage, uint64, error) {
 	params := struct {
+		On   string `json:"on,omitempty"`
 		Name string `json:"name"`
-	}{name}
+	}{on, name}
 
 	var out struct {
 		Value   json.RawMessage `json:"value"`
@@ -20,14 +22,16 @@ func (c *Client) DocGet(ctx context.Context, name string) (json.RawMessage, uint
 	return out.Value, out.Version, err
 }
 
-// DocSet writes a document on this core if it is still at version, and returns its new version.
+// DocSet writes a document on the core of machine on, or on this core when on is empty,
+// if it is still at version, and returns its new version.
 // A stale version fails with the kind "conflict".
-func (c *Client) DocSet(ctx context.Context, name string, value any, version uint64) (uint64, error) {
+func (c *Client) DocSet(ctx context.Context, on, name string, value any, version uint64) (uint64, error) {
 	params := struct {
+		On      string `json:"on,omitempty"`
 		Name    string `json:"name"`
 		Value   any    `json:"value"`
 		Version uint64 `json:"version"`
-	}{name, value, version}
+	}{on, name, value, version}
 
 	var out struct {
 		Version uint64 `json:"version"`

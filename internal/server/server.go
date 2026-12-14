@@ -3,7 +3,6 @@ package server
 
 import (
 	"encoding/base64"
-	"path/filepath"
 	"sync"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -52,11 +51,10 @@ func New(store *config.Store, client *hc.Client, guard config.Guard, spaces *spa
 		}},
 	}, &mcp.ServerOptions{Instructions: instructions})
 	t := &tools{
-		store: store,
-		guard: guard,
-		hc:    client,
-		// Inside the guarded folder, so file tools can neither read nor rewrite the record.
-		log:     activity.New(client, filepath.Join(guard.Dir, activity.DirName)),
+		store:   store,
+		guard:   guard,
+		hc:      client,
+		log:     activity.New(client),
 		spaces:  spaces,
 		updates: updates,
 		srv:     s,

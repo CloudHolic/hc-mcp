@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -30,7 +31,8 @@ func (t *tools) logCalls(next mcp.MethodHandler) mcp.MethodHandler {
 		}
 
 		// A broken file is reported by the tool itself; its denial is still recorded with the last good settings.
-		cfg, _ := t.store.Current()
+		current, _ := t.store.Current()
+		cfg := current
 		if cfg == nil {
 			cfg = t.store.LastGood()
 		}
@@ -41,54 +43,86 @@ func (t *tools) logCalls(next mcp.MethodHandler) mcp.MethodHandler {
 		}
 
 		args := arguments(call.Params.Arguments)
-		e := activity.NewEntry(call.Params.Name, time.Now().In(cfg.Location()))
+		tool := strings.TrimPrefix(call.Params.Name, t.prefix)
+
+		e := activity.NewEntry(tool, cfg.DeviceName, time.Now().In(cfg.Location()))
 		e.Machine = machineArg(args)
 		e.Target = stringArg(args, "terminal", "path")
 		e.ArgsSummary = cut(summary(args), s.SummaryChars)
 
-		deny := s.OnFailure == "deny"
-		if deny {
+		on := logCore(current, e.Machine)
+
+		if s.OnFailure == "deny" {
 			e.Result = activity.Pending
-			if err := t.record(ctx, s, e, false); err != nil {
-				fmt.Fprintf(os.Stderr, "hc-mcp: activity log: %v\n", err)
-
-				res := &mcp.CallToolResult{}
-				res.SetError(denied("the activity log cannot be written (log.on_failure is %q): %v", s.OnFailure, err))
-
-				return res, nil
+			if err := t.put(ctx, s, on, e); err != nil {
+				return t.refuse(ctx, s, on, e, err), nil
 			}
 		}
 
 		res, err := next(ctx, method, req)
 		outcome(&e, res, err, s.SummaryChars)
 
-		if err := t.record(ctx, s, e, deny); err != nil {
-			warn(res, "activity log not written: "+err.Error())
-		}
-
-		if err := t.log.Prune(s, time.Now().In(cfg.Location())); err != nil {
-			warn(res, "old activity log files not removed: "+err.Error())
+		if err := t.record(ctx, s, on, e); err != nil {
+			warn(res, "activity log: "+err.Error())
 		}
 
 		return res, err
 	}
 }
 
-// logContext outlives the request, so a call the client cancels is still recorded.
-func logContext(ctx context.Context) (context.Context, context.CancelFunc) {
-	return context.WithTimeout(context.WithoutCancel(ctx), logTimeout)
-}
-
-// record writes e, replacing its pending entry when replace is set.
-func (t *tools) record(ctx context.Context, s config.Log, e activity.Entry, replace bool) error {
-	ctx, cancel := logContext(ctx)
-	defer cancel()
-
-	if replace {
-		return t.log.Replace(ctx, s, e)
+// logCore names the machine whose core keeps the record of a call about machine, or is empty for this core.
+// A machine the configuration does not allow is never contacted, not even for the record.
+func logCore(current *config.Config, machine *string) string {
+	if current == nil || machine == nil || !current.Policy(*machine).Allowed {
+		return ""
 	}
 
-	return t.log.Append(ctx, s, e)
+	return *machine
+}
+
+// refuse answers a call that must not run because its record could not be written.
+// When the failure was on another machine, this core can still keep the refusal.
+func (t *tools) refuse(ctx context.Context, s config.Log, on string, e activity.Entry, cause error) *mcp.CallToolResult {
+	fmt.Fprintf(os.Stderr, "hc-mcp: activity log: %v\n", cause)
+
+	res := &mcp.CallToolResult{}
+	res.SetError(denied("the activity log cannot be written (log.on_failure is %q): %v", s.OnFailure, cause))
+
+	if on != "" {
+		outcome(&e, res, nil, s.SummaryChars)
+		if err := t.put(ctx, s, "", e); err != nil {
+			warn(res, "activity log: "+err.Error())
+		}
+	}
+
+	return res
+}
+
+// record writes entries to the core of machine on, falling back to this core.
+// It reports the fallback as an error too, since the machine's own log then lacks them.
+func (t *tools) record(ctx context.Context, s config.Log, on string, entries ...activity.Entry) error {
+	err := t.put(ctx, s, on, entries...)
+	if err == nil {
+		return nil
+	}
+
+	if on == "" {
+		return fmt.Errorf("not written: %w", err)
+	}
+
+	if local := t.put(ctx, s, "", entries...); local != nil {
+		return fmt.Errorf("not written on %s: %w; nor on the local machine: %w", machineLabel(on), err, local)
+	}
+
+	return fmt.Errorf("written on the local machine because %s failed: %w", machineLabel(on), err)
+}
+
+// put outlives the request, so a call the client cancels is still recorded.
+func (t *tools) put(ctx context.Context, s config.Log, on string, entries ...activity.Entry) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), logTimeout)
+	defer cancel()
+
+	return t.log.Put(ctx, s, on, entries...)
 }
 
 // outcome fills in how a call ended. Refusals by the configuration, including a broken file, count as denied.

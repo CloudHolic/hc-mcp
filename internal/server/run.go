@@ -219,7 +219,7 @@ func (t *tools) prune(ctx context.Context, cfg *config.Config, machine string) e
 	var entries []activity.Entry
 
 	for _, term := range finished[keep:] {
-		e := activity.NewEntry("cleanup", now)
+		e := activity.NewEntry("cleanup", cfg.DeviceName, now)
 		e.Machine = &machine
 		e.Target = term.Address
 		e.Result = activity.OK
@@ -233,10 +233,7 @@ func (t *tools) prune(ctx context.Context, cfg *config.Config, machine string) e
 		entries = append(entries, e)
 	}
 
-	logCtx, cancel := logContext(ctx)
-	defer cancel()
-
-	if err := t.log.Append(logCtx, cfg.Log, entries...); err != nil {
+	if err := t.record(ctx, cfg.Log, machine, entries...); err != nil {
 		errs = append(errs, fmt.Errorf("activity log: %w", err))
 	}
 

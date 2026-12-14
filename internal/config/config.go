@@ -15,6 +15,7 @@ type Config struct {
 	SpaceName         string                     `json:"space_name"`
 	AllowWithoutSpace bool                       `json:"allow_without_space"`
 	TimeZone          string                     `json:"time_zone"`
+	DeviceName        string                     `json:"device_name"`
 	Tools             Tools                      `json:"tools"`
 	Config            ConfigOptions              `json:"config"`
 	Run               Run                        `json:"run"`
@@ -74,19 +75,14 @@ type FileRead struct {
 
 // Log holds the settings of the activity log.
 type Log struct {
-	Enabled      bool     `json:"enabled"`
-	Doc          string   `json:"doc"`
-	Size         int      `json:"size"`
-	SummaryChars int      `json:"summary_chars"`
-	OnFailure    string   `json:"on_failure"`
-	Files        LogFiles `json:"files"`
-}
+	Enabled      bool   `json:"enabled"`
+	Doc          string `json:"doc"`
+	Size         int    `json:"size"`
+	SummaryChars int    `json:"summary_chars"`
+	OnFailure    string `json:"on_failure"`
 
-// LogFiles holds the settings of the activity log's local file archive.
-type LogFiles struct {
-	Enabled       bool `json:"enabled"`
-	MaxBytes      int  `json:"max_bytes"`
-	RetentionDays int  `json:"retention_days"`
+	// Files is accepted so that configurations written for version 0.1.0 still load. It has no effect.
+	Files json.RawMessage `json:"files"`
 }
 
 // Update controls how hc-mcp learns of and applies its own new releases.
@@ -206,11 +202,6 @@ func Default() *Config {
 			Size:         500,
 			SummaryChars: 200,
 			OnFailure:    "warn",
-			Files: LogFiles{
-				Enabled:       true,
-				MaxBytes:      10 << 20,
-				RetentionDays: 30,
-			},
 		},
 		Update:   Update{Check: true},
 		Machines: Machines{Allow: []string{}},

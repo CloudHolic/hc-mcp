@@ -1,4 +1,4 @@
-// Package activity records tool calls in a document on the local core and in daily JSONL files.
+// Package activity records tool calls in a document on the core of the machine they concern.
 package activity
 
 import (
@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -34,6 +36,7 @@ const (
 type Entry struct {
 	ID          string  `json:"id"`
 	Ts          string  `json:"ts"`
+	From        string  `json:"from,omitempty"`
 	Tool        string  `json:"tool"`
 	Machine     *string `json:"machine"`
 	Target      string  `json:"target"`
@@ -43,130 +46,104 @@ type Entry struct {
 }
 
 // NewEntry starts an entry for tool at the given time, with a fresh id.
-func NewEntry(tool string, at time.Time) Entry {
+// from names the device the call came from, and may be empty.
+func NewEntry(tool, from string, at time.Time) Entry {
 	return Entry{
 		ID:   rand.Text(),
 		Ts:   at.Format("2006-01-02T15:04:05.000Z07:00"),
+		From: from,
 		Tool: tool,
 	}
 }
 
-// Log writes entries to the log document on the local core and to the file archive in dir.
+// storedOn returns e as the core of machine on keeps it. Other devices may know that machine
+// by another name, so the entry must not carry the name used here.
+func (e Entry) storedOn(on string) Entry {
+	if on == "" {
+		return e
+	}
+
+	e.Machine = new("")
+	if !strings.HasPrefix(e.Tool, "file_") {
+		e.Target = strings.TrimPrefix(e.Target, on+"/")
+	}
+
+	return e
+}
+
+// Log writes entries to the log document of a core.
 type Log struct {
-	hc  *hc.Client
-	dir string
+	hc *hc.Client
 
-	mu     sync.Mutex
-	pruned string // date of the last successful prune
+	mu    sync.Mutex
+	turns map[string]chan struct{} // by machine; full while a write to its core is running
 }
 
-// New returns a Log that keeps its files in dir.
-func New(client *hc.Client, dir string) *Log {
-	return &Log{hc: client, dir: dir}
+// New returns a Log that reaches cores through client.
+func New(client *hc.Client) *Log {
+	return &Log{hc: client, turns: map[string]chan struct{}{}}
 }
 
-// Append adds entries to the end of the log.
-func (l *Log) Append(ctx context.Context, s config.Log, entries ...Entry) error {
+// Put writes entries to the log on the core of machine on, or on this core when on is empty.
+// An entry replaces the one with the same id; without one it goes to the end.
+func (l *Log) Put(ctx context.Context, s config.Log, on string, entries ...Entry) error {
 	if !s.Enabled || len(entries) == 0 {
 		return nil
 	}
 
-	lines, err := encode(entries)
-	if err != nil {
-		return err
-	}
-
-	l.mu.Lock()
-	defer l.mu.Unlock()
-
-	if err := l.archive(s.Files, entries, lines); err != nil {
-		return err
-	}
-
-	return l.update(ctx, s, func(doc []json.RawMessage) []json.RawMessage {
-		return append(doc, lines...)
-	})
-}
-
-// Replace records the outcome of an entry first written as pending.
-// The files only grow, so they get a second line with the same id;
-// the document entry is replaced, or appended if it was trimmed away.
-func (l *Log) Replace(ctx context.Context, s config.Log, e Entry) error {
-	if !s.Enabled {
-		return nil
-	}
-
-	lines, err := encode([]Entry{e})
-	if err != nil {
-		return err
-	}
-
-	l.mu.Lock()
-	defer l.mu.Unlock()
-
-	if err := l.archive(s.Files, []Entry{e}, lines); err != nil {
-		return err
-	}
-
-	return l.update(ctx, s, func(doc []json.RawMessage) []json.RawMessage {
-		for i := len(doc) - 1; i >= 0; i-- {
-			var probe struct {
-				ID string `json:"id"`
-			}
-
-			if json.Unmarshal(doc[i], &probe) == nil && probe.ID == e.ID {
-				doc[i] = lines[0]
-				return doc
-			}
-		}
-
-		return append(doc, lines[0])
-	})
-}
-
-// Prune removes archive files older than the retention period, at most once per day.
-// A failed attempt is tried again on the next call.
-func (l *Log) Prune(s config.Log, now time.Time) error {
-	if !s.Enabled || !s.Files.Enabled {
-		return nil
-	}
-
-	day := now.Format(dateLayout)
-
-	l.mu.Lock()
-	defer l.mu.Unlock()
-
-	if l.pruned == day {
-		return nil
-	}
-
-	if err := prune(l.dir, s.Files.RetentionDays, now); err != nil {
-		return err
-	}
-
-	l.pruned = day
-	return nil
-}
-
-func (l *Log) archive(s config.LogFiles, entries []Entry, lines []json.RawMessage) error {
-	if !s.Enabled {
-		return nil
-	}
-
+	lines := make([]json.RawMessage, len(entries))
 	for i, e := range entries {
-		if err := appendLine(l.dir, s.MaxBytes, e.Ts[:len(dateLayout)], lines[i]); err != nil {
+		line, err := json.Marshal(e.storedOn(on))
+		if err != nil {
 			return err
 		}
+
+		lines[i] = line
 	}
 
-	return nil
+	done, err := l.turn(ctx, on)
+	if err != nil {
+		return err
+	}
+	defer done()
+
+	return l.update(ctx, s, on, func(doc []json.RawMessage) []json.RawMessage {
+		for i, e := range entries {
+			if at := find(doc, e.ID); at >= 0 {
+				doc[at] = lines[i]
+			} else {
+				doc = append(doc, lines[i])
+			}
+		}
+
+		return doc
+	})
+}
+
+// turn waits until no other write to the same core is running, and returns what ends this one's turn.
+// Waiting counts against ctx, so calls queued behind an unreachable machine give up together.
+func (l *Log) turn(ctx context.Context, on string) (func(), error) {
+	l.mu.Lock()
+	t, ok := l.turns[on]
+	if !ok {
+		t = make(chan struct{}, 1)
+		l.turns[on] = t
+	}
+	l.mu.Unlock()
+
+	select {
+	case t <- struct{}{}:
+		return func() { <-t }, nil
+	case <-ctx.Done():
+		return nil, fmt.Errorf("waiting for an earlier log write: %w", ctx.Err())
+	}
 }
 
 // update rewrites the document with change applied, starting over when another writer got there first.
 // Entries are kept as the bytes hc returned, so entries written by others survive without being parsed.
-func (l *Log) update(ctx context.Context, s config.Log, change func([]json.RawMessage) []json.RawMessage) error {
+func (l *Log) update(ctx context.Context, s config.Log, on string, change func([]json.RawMessage) []json.RawMessage) error {
 	for range attempts {
-		value, version, err := l.hc.DocGet(ctx, s.Doc)
+		value, version, err := l.hc.DocGet(ctx, on, s.Doc)
 		if err != nil {
 			return err
 		}
@@ -176,7 +153,7 @@ func (l *Log) update(ctx context.Context, s config.Log, change func([]json.RawMe
 			return fmt.Errorf("log doc %q does not hold an array", s.Doc)
 		}
 
-		_, err = l.hc.DocSet(ctx, s.Doc, trim(change(doc), s.Size), version)
+		_, err = l.hc.DocSet(ctx, on, s.Doc, trim(change(doc), s.Size), version)
 
 		if e, ok := errors.AsType[*hc.Error](err); !ok || e.Kind != "conflict" {
 			return err
@@ -184,6 +161,17 @@ func (l *Log) update(ctx context.Context, s config.Log, change func([]json.RawMe
 	}
 
 	return fmt.Errorf("log doc %q kept changing", s.Doc)
+}
+
+// find returns the position of the entry with id, or -1.
+func find(doc []json.RawMessage, id string) int {
+	return slices.IndexFunc(doc, func(raw json.RawMessage) bool {
+		var e struct {
+			ID string `json:"id"`
+		}
+
+		return json.Unmarshal(raw, &e) == nil && e.ID == id
+	})
 }
 
 // trim keeps the newest size entries, then drops more from the front while the document would exceed docLimit.
