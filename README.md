@@ -112,7 +112,7 @@ Each [GitHub release](https://github.com/CloudHolic/hc-mcp/releases) has the exe
 
 hc-mcp speaks MCP over stdio. Register the executable as a stdio server.
 
-The examples below use `hc-mcp` as the command, which works when the executable is on `PATH`, as it is after Homebrew, Scoop, winget, Chocolatey or `npm install -g`. After the install script, write its full path instead, such as `/home/me/.config/hc-mcp/hc-mcp` or `C:\\Users\\me\\.config\\hc-mcp\\hc-mcp.exe` in JSON; clients do not expand `~`.
+The examples below use `hc-mcp` as the command, which works when the executable is on `PATH`, as it is after Homebrew, Scoop, Chocolatey or `npm install -g`. After the install script, write its full path instead, such as `/home/me/.config/hc-mcp/hc-mcp` or `C:\\Users\\me\\.config\\hc-mcp\\hc-mcp.exe` in JSON; clients do not expand `~`.
 
 Claude Code:
 

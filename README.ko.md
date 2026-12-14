@@ -112,7 +112,7 @@ go install github.com/CloudHolic/hc-mcp/cmd/hc-mcp@latest
 
 hc-mcp는 stdio로 동작하는 MCP 서버입니다. 실행 파일을 stdio 서버로 등록하세요.
 
-아래 예시는 명령으로 `hc-mcp`를 쓰며, Homebrew, Scoop, winget, Chocolatey, `npm install -g`로 설치해 실행 파일이 `PATH`에 있을 때 동작합니다. 설치 스크립트를 썼다면 전체 경로를 적으세요. 예를 들어 JSON에서는 `/home/me/.config/hc-mcp/hc-mcp` 또는 `C:\\Users\\me\\.config\\hc-mcp\\hc-mcp.exe`처럼 씁니다. 클라이언트는 `~`를 펼치지 않습니다.
+아래 예시는 명령으로 `hc-mcp`를 쓰며, Homebrew, Scoop, Chocolatey, `npm install -g`로 설치해 실행 파일이 `PATH`에 있을 때 동작합니다. 설치 스크립트를 썼다면 전체 경로를 적으세요. 예를 들어 JSON에서는 `/home/me/.config/hc-mcp/hc-mcp` 또는 `C:\\Users\\me\\.config\\hc-mcp\\hc-mcp.exe`처럼 씁니다. 클라이언트는 `~`를 펼치지 않습니다.
 
 Claude Code:
 
