@@ -111,7 +111,7 @@ What the keys mean:
   - `permissions.own` covers terminals with this `owner` label: start (`run`), read, wait for, list, send input to, and kill or remove them.
   - `permissions.others` covers every other terminal, such as the user's own shells and agents.
   - `exec` runs a command that is not shown in herdr-app. `file_read`, `file_write` and `file_edit` act on files.
-  - `deny_paths`: path patterns the file tools refuse. Elements are separated by `/`. `*`, `?` and `[...]` match within one element, and `**` matches any number of elements. A pattern that does not start with `/` matches at any depth, so `*.pem` matches every `.pem` file. Windows paths are matched without regard to case.
+  - `deny_paths`: path patterns the file tools refuse. Elements are separated by `/`. `*`, `?` and `[...]` match within one element, and `**` matches any number of elements. A pattern that does not start with `/` matches at any depth, so `*.pem` matches every `.pem` file. Case is ignored.
   - `cwd_roots`: the folders where `run` and `exec` may start. An empty list means anywhere when `cwd_roots_empty` is `"allow"`, and nowhere when it is `"deny"`.
   - `exec_timeout_seconds`: the time limit of `exec`.
 - `per_machine.<name>` overrides `defaults` for one remote machine, and `local_machine` does the same for this computer. Both take any of `permissions`, `deny_paths`, `cwd_roots`, `cwd_roots_empty` and `exec_timeout_seconds`.

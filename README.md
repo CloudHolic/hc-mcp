@@ -283,7 +283,7 @@ Override rules:
 - Each permission switch is decided on its own: a switch set in the override wins, one left out comes from `defaults`.
 - A list set in the override replaces the global list. `"deny_paths": []` for a machine removes every protected pattern there.
 
-`deny_paths` patterns are split on `/`. `*`, `?` and `[...]` match within one element, `**` matches any number of elements, and a pattern that does not start with `/` matches at any depth. Windows paths are matched without regard to case. The full validation rules are in the contract section of [`MOD_PROMPT.md`](MOD_PROMPT.md). A key hc-mcp does not know makes the file invalid.
+`deny_paths` patterns are split on `/`. `*`, `?` and `[...]` match within one element, `**` matches any number of elements, and a pattern that does not start with `/` matches at any depth. Case is ignored on every machine, and so are the trailing dots, trailing spaces and `::$DATA` suffixes that Windows drops when it opens a file. The full validation rules are in the contract section of [`MOD_PROMPT.md`](MOD_PROMPT.md). A key hc-mcp does not know makes the file invalid.
 
 ### When changes apply
 
@@ -361,6 +361,7 @@ hc-mcp is a **guardrail and a visibility tool for a cooperative model, not a sec
 What hc-mcp guarantees regardless of settings:
 
 - The file tools always refuse hc-mcp's own configuration directory (`~/.config/hc-mcp/`), the file given with `--config`, and the running hc-mcp executable. The check compares file identity, not only path strings, so short names, case changes and links are caught too.
+- On every machine, the file tools refuse the `docs.json` in which herdr-core keeps its documents, the activity log among them. They also refuse a path with an element that looks like a Windows short name (`SSH~1`), because it hides the real name from `deny_paths`. This applies to files that are really named that way too.
 - Commands always run as shell lines in the target machine's shell, never as herdr-core templates.
 - Terminals hc-mcp starts never become children of the client's own terminal and never send it notifications.
 - The model cannot set terminal labels.
@@ -372,7 +373,7 @@ What it cannot stop:
 - **Shell escapes.** On a machine where `run` or `exec` is allowed, the model has a shell with that user's full rights. From there it can use `hc` to reach other terminals and machines, relabel terminals, or `cd` outside `cwd_roots`.
 - **Editing the settings.** If `run` or `exec` is allowed on this computer, a shell can edit `config.json`, so the settings no longer protect themselves.
 - **Other tools.** The client's own shell tools and plain SSH are outside hc-mcp.
-- **Links in `deny_paths`.** Path patterns are matched against the path as written; links are not followed.
+- **Other ways to a file in `deny_paths`.** Links are not followed, and a pattern that names a drive, such as `C:/secret/**`, does not cover the same folder reached through a network share (`\\host\C$\secret`).
 - **Launchers.** Only the real executable is protected, not a wrapper that starts it, such as a Scoop shim or an npm launcher script.
 
 hc-mcp also tells the model these rules through the MCP `instructions` and tool descriptions. Whether a client passes them to the model depends on the client.
