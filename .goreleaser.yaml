@@ -107,4 +107,4 @@ winget:
           owner: microsoft
           name: winget-pkgs
           branch: master
-    skip_upload: auto
+    skip_upload: true

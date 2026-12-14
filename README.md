@@ -67,26 +67,20 @@ curl -fsSL https://raw.githubusercontent.com/CloudHolic/hc-mcp/main/install.sh |
 $env:HC_MCP_VERSION = 'v0.1.0'; irm https://raw.githubusercontent.com/CloudHolic/hc-mcp/main/install.ps1 | iex
 ```
 
-### Homebrew (macOS, Linux)
+### Homebrew
 
 ```sh
 brew install --cask cloudholic/tap/hc-mcp
 ```
 
-### Scoop (Windows)
+### Scoop
 
 ```powershell
 scoop bucket add cloudholic https://github.com/CloudHolic/scoop-bucket
 scoop install hc-mcp
 ```
 
-### winget (Windows)
-
-```powershell
-winget install --id CloudHolic.hc-mcp
-```
-
-### Chocolatey (Windows)
+### Chocolatey
 
 ```powershell
 choco install hc-mcp
