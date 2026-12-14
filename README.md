@@ -185,11 +185,12 @@ Rather than editing the file by hand, you can build the monitor mod and change s
 
 [`MOD_PROMPT.md`](MOD_PROMPT.md) is a prompt for a coding agent. Give the whole file to an agent on the computer where herdr-app is installed, and it builds a herdr-app mod that:
 
-- shows, in the first tab of each machine's hc-mcp space, the terminals the model started and that machine's activity log;
+- shows, in the first tab of each machine's hc-mcp space, the terminals the model started and that machine's activity log, including calls made from your other devices;
 - adds a launcher to the sidebar and a command palette entry (`hc-mcp: Settings & Activity`) that open a global view with the activity log of every machine and every setting. The launcher counts new `denied` and `error` entries until you look at them;
 - warns about risky settings, marks the values that differ from their defaults, and sets any of them back to the default, or a machine's override back to the global value;
 - shows its text in any language under `~/.config/hc-mcp/locales/`. English and Korean ship with hc-mcp; add a `<lang>.json` there to add a language without rebuilding the mod;
-- keeps clearing the activity log, resetting the settings (the mod's own `monitor` settings are kept) and removing the mod in a Danger Zone at the end of Settings;
+- removes single activity log entries or all of one machine's;
+- keeps clearing the whole activity log, resetting the settings (the mod's own `monitor` settings are kept) and removing the mod in a Danger Zone at the end of Settings;
 - can remove itself from herdr-app (Danger Zone, or command palette: `hc-mcp: Remove mod`), keeping `~/.config/hc-mcp/`.
 
 The prompt fixes what the mod shows and does, not its exact layout, so your mod may look different from the screenshot.
@@ -230,16 +231,14 @@ The settings file is JSON. hc-mcp only reads it; you and the monitor mod write i
   "space_name": "hc-mcp",
   "allow_without_space": false,
   "time_zone": "Local",
+  "device_name": "",
   "tools": { "expose": "allowed", "prefix": "" },
   "config": { "on_invalid": "deny_all" },
   "run": { "wait_seconds": 170, "tail_lines": 50, "prefer": "new", "keep_finished": 20, "on_name_conflict": "suffix" },
   "wait": { "default_seconds": 170 },
   "read": { "default_lines": 200 },
   "file_read": { "default_lines": 2000 },
-  "log": {
-    "enabled": true, "doc": "hc-mcp-log", "size": 500, "summary_chars": 200, "on_failure": "warn",
-    "files": { "enabled": true, "max_bytes": 10485760, "retention_days": 30 }
-  },
+  "log": { "enabled": true, "doc": "hc-mcp-log", "size": 500, "summary_chars": 200, "on_failure": "warn" },
   "update": { "check": true, "tool": false },
   "machines": { "all_remote": false, "allow": [], "local": false },
   "defaults": {
@@ -266,6 +265,7 @@ The settings file is JSON. hc-mcp only reads it; you and the monitor mod write i
 | `space_name` | Name of the space hc-mcp makes for each machine. Applies to spaces made afterwards. |
 | `allow_without_space` | Let `run` start terminals when hc-mcp has no space for the machine and cannot make one. Those terminals are not shown in herdr-app. |
 | `time_zone` | Zone of every time hc-mcp writes: `"Local"`, `"UTC"` or an IANA name such as `"Asia/Seoul"`. |
+| `device_name` | This device's name in the activity log, so that the log of a shared machine shows where each call came from. At most 64 characters. Empty records no origin. |
 | `tools.expose` | `"allowed"` lists only tools some reachable machine allows; `"all"` lists every tool and refuses disallowed calls. |
 | `tools.prefix` | Prefix for every tool name, for clients that do not group tools by server. |
 | `config.on_invalid` | When the file becomes invalid while running: `"deny_all"` refuses every call, `"keep_last"` keeps the last valid settings. |
@@ -302,22 +302,37 @@ Making a space needs `herdr-app` on `PATH` and its window open. When hc-mcp cann
 
 ## Activity log
 
-Every tool call is logged, including refused ones and finished terminals hc-mcp removes by itself:
+Every tool call is logged, including refused ones and finished terminals hc-mcp removes by itself. An entry is kept in the herdr-core of the machine the call was about, in the document `log.doc`, so every device that reaches that machine through hc-mcp sees the same log. These entries stay in this computer's herdr-core instead:
 
-- in a document in the local herdr-core (`log.doc`), holding the most recent `log.size` entries;
-- in files under `~/.config/hc-mcp/logs/`, one JSON object per line, named by date in `time_zone` (`YYYY-MM-DD.jsonl`, then `YYYY-MM-DD.1.jsonl` and so on past `log.files.max_bytes`). Files older than `log.files.retention_days` are deleted.
+- calls about this computer, and calls not about one machine;
+- calls about a machine the settings do not allow, which hc-mcp never contacts;
+- entries that could not be written on their machine.
 
 ```json
-{"id":"…","ts":"2026-11-19T14:03:22.418+09:00","tool":"run","machine":"my-server","target":"my-server/t7","args_summary":"{\"cmd\":\"make test\",\"purpose\":\"run the tests\"}","result":"ok"}
+{"id":"…","ts":"2026-11-19T14:03:22.418+09:00","from":"laptop","tool":"run","machine":"my-server","target":"my-server/t7","args_summary":"{\"cmd\":\"make test\",\"purpose\":\"run the tests\"}","result":"ok"}
 ```
 
-`result` is `ok`, `denied` (refused by the settings), `error` (failed otherwise) or `pending`. `machine` is `""` for this computer and `null` for calls not about one machine. With `log.on_failure: "deny"`, hc-mcp writes a `pending` line before a call runs, refuses the call if it cannot, and writes the result under the same `id` afterwards; the last line with an `id` is that call's result. With `"warn"`, a call whose entry cannot be written still runs, with a warning.
+`from` is the `device_name` of the device that made the call, and is left out when that is empty. `result` is `ok`, `denied` (refused by the settings), `error` (failed otherwise) or `pending`. `machine` is `""` for this computer and `null` for calls not about one machine.
+
+With `log.on_failure: "deny"`, hc-mcp writes a `pending` entry on the machine before a call runs, refuses the call if it cannot, and replaces the entry with the result afterwards. With `"warn"`, a call whose entry cannot be written on its machine still runs, with a warning.
 
 ```sh
-hc-mcp clear-logs  # delete every log file under ~/.config/hc-mcp/logs/
+hc-mcp logs                                      # the newest 200 entries of this computer and every allowed machine, as JSON
+hc-mcp logs --machine=my-server --limit=50       # only one machine; --machine= is this computer
+hc-mcp clear-logs --id=<id> --machine=my-server  # remove one entry
+hc-mcp clear-logs --machine=my-server            # remove every entry about one machine
+hc-mcp clear-logs --all                          # remove everything hc-mcp logs can show
+hc-mcp clear-logs                                # remove only what this computer's herdr-core keeps
 ```
 
-`hc-mcp clear-logs` works without herdr-app or `hc`, and the monitor mod runs it for Clear activity log. It deletes only files named as above and leaves anything else in `logs/` alone. If a file cannot be deleted, for example because another program has it open, it deletes the rest and exits with status 1. The entries in `log.doc` are not touched.
+The monitor mod uses these commands. They need herdr-app, and `hc` on `PATH`. Clearing a machine's entries removes them for every device. A machine that cannot be reached does not stop the others: `logs` reports it under `errors`, and `clear-logs` clears the rest and exits with status 1. The last two forms also delete the log files that hc-mcp 0.1.0 left in `~/.config/hc-mcp/logs/`.
+
+Limits:
+
+- Each document holds the most recent `log.size` entries, or fewer when they would exceed 1 MiB.
+- To share a machine's log, every device needs hc-mcp 0.2.0 or later and the same `log.doc`. When their `log.size` differs, the smallest one decides how many entries are kept.
+- Anyone who can use that machine's herdr-core can read and change its log, and `from` is whatever the calling device says it is. The log is a record for you, not evidence.
+- The `log.files` settings of hc-mcp 0.1.0 are still accepted but have no effect.
 
 ## Updates
 
@@ -369,11 +384,11 @@ Everything hc-mcp keeps is in `~/.config/hc-mcp/` (on Windows, `%USERPROFILE%\.c
 | File | Written by | Contents |
 |---|---|---|
 | `config.json` | you and the monitor mod | The settings. |
-| `logs/` | hc-mcp | The activity log files. |
+| `logs/` | hc-mcp 0.1.0 | Log files of that version. Later versions do not use them; `hc-mcp clear-logs` deletes them. |
 | `spaces.json` | hc-mcp | The hc-mcp space and mod tab of each machine. |
 | `locales/` | hc-mcp, at every start | The monitor mod's translations. Bundled files are updated; files you added are kept. |
 | `MOD_PROMPT.md` | hc-mcp, at every start | The prompt for the monitor mod. |
-| `executable` | hc-mcp, at every start | The path of the running executable, which the monitor mod uses to run `clear-logs`. |
+| `executable` | hc-mcp, at every start | The path of the running executable, which the monitor mod uses to read and clear the activity log. |
 | `update.json` | hc-mcp | When hc-mcp last looked for a release, and what it found. |
 | `hc-mcp` (`hc-mcp.exe`) | the install script | The executable, when installed with the install script. |
 

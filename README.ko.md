@@ -185,11 +185,12 @@ claude mcp add --scope user hc-mcp -- npx -y hc-mcp
 
 [`MOD_PROMPT.md`](MOD_PROMPT.md)는 코딩 에이전트에게 넘기는 프롬프트입니다. herdr-app이 설치된 컴퓨터에서 이 파일 전체를 에이전트에게 주면 다음 기능을 갖춘 herdr-app mod를 만들어 줍니다.
 
-- 각 머신의 hc-mcp space 첫 탭에 모델이 시작한 터미널과 그 머신의 활동 로그를 보여 줍니다.
+- 각 머신의 hc-mcp space 첫 탭에 모델이 시작한 터미널과 그 머신의 활동 로그(다른 기기에서 한 호출 포함)를 보여 줍니다.
 - 사이드바 런처와 Command Palette 항목(`hc-mcp: Settings & Activity`)을 추가합니다. 둘 다 모든 머신의 활동 로그와 전체 설정을 보는 전역 화면을 엽니다. 런처는 새 `denied`·`error` 항목 수를 확인할 때까지 표시합니다.
 - 위험한 설정에 경고를 띄우고, 기본값과 다른 값을 표시해 기본값으로(머신별 덮어쓰기는 전역 값으로) 되돌릴 수 있게 합니다.
 - `~/.config/hc-mcp/locales/`에 있는 언어로 화면을 보여 줍니다. 영어와 한국어가 hc-mcp에 들어 있으며, 그 폴더에 `<lang>.json`을 추가하면 mod를 다시 만들지 않고도 언어를 늘릴 수 있습니다.
-- 활동 기록 지우기, 설정 초기화(mod 자체 설정인 `monitor`는 유지), mod 제거를 설정 맨 끝의 위험 구역(Danger Zone)에 모아 둡니다.
+- 활동 로그의 항목 하나, 또는 머신 하나의 기록을 지웁니다.
+- 전체 활동 기록 지우기, 설정 초기화(mod 자체 설정인 `monitor`는 유지), mod 제거를 설정 맨 끝의 위험 구역(Danger Zone)에 모아 둡니다.
 - `~/.config/hc-mcp/`는 남긴 채 herdr-app에서 자신을 제거할 수 있습니다(위험 구역 또는 Command Palette: `hc-mcp: Remove mod`).
 
 프롬프트는 mod가 무엇을 보여 주고 어떻게 동작할지를 정할 뿐 세부 배치까지 정하지는 않으므로, 만들어진 mod는 스크린샷과 모양이 다를 수 있습니다.
@@ -230,16 +231,14 @@ hc-mcp는 시작할 때마다 현재 버전에 맞는 프롬프트를 `~/.config
   "space_name": "hc-mcp",
   "allow_without_space": false,
   "time_zone": "Local",
+  "device_name": "",
   "tools": { "expose": "allowed", "prefix": "" },
   "config": { "on_invalid": "deny_all" },
   "run": { "wait_seconds": 170, "tail_lines": 50, "prefer": "new", "keep_finished": 20, "on_name_conflict": "suffix" },
   "wait": { "default_seconds": 170 },
   "read": { "default_lines": 200 },
   "file_read": { "default_lines": 2000 },
-  "log": {
-    "enabled": true, "doc": "hc-mcp-log", "size": 500, "summary_chars": 200, "on_failure": "warn",
-    "files": { "enabled": true, "max_bytes": 10485760, "retention_days": 30 }
-  },
+  "log": { "enabled": true, "doc": "hc-mcp-log", "size": 500, "summary_chars": 200, "on_failure": "warn" },
   "update": { "check": true, "tool": false },
   "machines": { "all_remote": false, "allow": [], "local": false },
   "defaults": {
@@ -266,6 +265,7 @@ hc-mcp는 시작할 때마다 현재 버전에 맞는 프롬프트를 `~/.config
 | `space_name` | hc-mcp가 머신마다 만드는 space 이름입니다. 변경 이후 새로 만드는 space부터 적용됩니다. |
 | `allow_without_space` | 해당 머신의 space가 없고 지금 만들 수도 없을 때 `run`을 허용할지 정합니다. 이렇게 시작한 터미널은 herdr-app에 보이지 않습니다. |
 | `time_zone` | hc-mcp가 기록하는 모든 시각의 시간대입니다. `"Local"`, `"UTC"`, 또는 `"Asia/Seoul"` 같은 IANA 이름을 씁니다. |
+| `device_name` | 활동 로그에 남길 이 기기의 이름입니다. 여러 기기에서 쓰는 머신의 로그에서 각 호출이 어디서 왔는지 알 수 있습니다. 64자까지이며, 비워 두면 출발지를 기록하지 않습니다. |
 | `tools.expose` | `"allowed"`는 접근 가능한 머신 중 하나라도 허용하는 도구만 노출하고, `"all"`은 모든 도구를 노출하되 호출 시 거부합니다. |
 | `tools.prefix` | 서버별로 도구를 묶어 주지 않는 클라이언트를 위한 도구 이름 접두사입니다. |
 | `config.on_invalid` | 실행 중 설정 파일이 잘못되었을 때의 동작입니다. `"deny_all"`은 모든 호출을 거부하고, `"keep_last"`는 마지막 정상 설정을 유지합니다. |
@@ -302,22 +302,37 @@ space를 새로 만들려면 `herdr-app`이 `PATH`에 있고 앱 창이 열려 �
 
 ## 활동 로그
 
-거부된 호출과 hc-mcp가 자동 정리한 종료 터미널을 포함해 모든 도구 호출이 기록됩니다.
+거부된 호출과 hc-mcp가 자동 정리한 종료 터미널을 포함해 모든 도구 호출이 기록됩니다. 항목은 호출 대상 머신의 herdr-core에 있는 doc(`log.doc`)에 저장되므로, hc-mcp로 그 머신에 접속하는 모든 기기에서 같은 로그가 보입니다. 다음 항목은 이 컴퓨터의 herdr-core에 남습니다.
 
-- 로컬 herdr-core의 doc(`log.doc`)에 최근 `log.size`개 항목을 유지합니다.
-- `~/.config/hc-mcp/logs/` 아래에 `time_zone` 기준 날짜별 JSONL 파일(`YYYY-MM-DD.jsonl`, `log.files.max_bytes`를 넘으면 `YYYY-MM-DD.1.jsonl`, ...)로 기록합니다. `log.files.retention_days`보다 오래된 파일은 삭제합니다.
+- 이 컴퓨터에 대한 호출과 특정 머신 대상이 아닌 호출
+- 설정이 허용하지 않은 머신에 대한 호출(hc-mcp는 그 머신에 접속하지 않습니다)
+- 대상 머신에 쓰지 못한 항목
 
 ```json
-{"id":"…","ts":"2026-11-19T14:03:22.418+09:00","tool":"run","machine":"my-server","target":"my-server/t7","args_summary":"{\"cmd\":\"make test\",\"purpose\":\"run the tests\"}","result":"ok"}
+{"id":"…","ts":"2026-11-19T14:03:22.418+09:00","from":"laptop","tool":"run","machine":"my-server","target":"my-server/t7","args_summary":"{\"cmd\":\"make test\",\"purpose\":\"run the tests\"}","result":"ok"}
 ```
 
-`result`는 `ok`, `denied`(설정으로 거부), `error`(그 밖의 실패), `pending` 중 하나입니다. `machine`은 이 컴퓨터가 `""`, 특정 머신 대상이 아닌 호출은 `null`입니다. `log.on_failure`가 `"deny"`이면 호출 전에 `pending` 줄을 먼저 쓰고 쓰지 못하면 호출을 거부하며, 호출 뒤에 같은 `id`로 결과 줄을 덧붙입니다(같은 `id`의 마지막 줄이 최종 결과). `"warn"`이면 기록에 실패해도 경고와 함께 호출을 실행합니다.
+`from`은 호출한 기기의 `device_name`이며, 비어 있으면 생략됩니다. `result`는 `ok`, `denied`(설정으로 거부), `error`(그 밖의 실패), `pending` 중 하나입니다. `machine`은 이 컴퓨터가 `""`, 특정 머신 대상이 아닌 호출은 `null`입니다.
+
+`log.on_failure`가 `"deny"`이면 호출 전에 그 머신에 `pending` 항목을 먼저 쓰고, 쓰지 못하면 호출을 거부하며, 호출이 끝나면 그 항목을 결과로 바꿉니다. `"warn"`이면 그 머신에 기록하지 못해도 경고와 함께 호출을 실행합니다.
 
 ```sh
-hc-mcp clear-logs  # ~/.config/hc-mcp/logs/의 로그 파일을 모두 삭제
+hc-mcp logs                                      # 이 컴퓨터와 허용된 모든 머신의 최근 항목 200개를 JSON으로 출력
+hc-mcp logs --machine=my-server --limit=50       # 머신 하나만. --machine= 은 이 컴퓨터
+hc-mcp clear-logs --id=<id> --machine=my-server  # 항목 하나 지우기
+hc-mcp clear-logs --machine=my-server            # 머신 하나의 기록 지우기
+hc-mcp clear-logs --all                          # hc-mcp logs로 볼 수 있는 전부 지우기
+hc-mcp clear-logs                                # 이 컴퓨터의 herdr-core에 있는 기록만 지우기
 ```
 
-`hc-mcp clear-logs`는 herdr-app이나 `hc` 없이도 동작하며, 감시 mod의 활동 기록 지우기도 이 명령을 실행합니다. 위 형식의 이름을 가진 파일만 지우고 `logs/`의 다른 파일은 건드리지 않습니다. 다른 프로그램이 열고 있는 등의 이유로 지우지 못한 파일이 있으면 나머지는 지우고 종료 코드 1로 끝납니다. `log.doc`의 항목은 그대로 남습니다.
+감시 mod도 이 명령을 씁니다. herdr-app과 `PATH`에 있는 `hc`가 필요합니다. 머신의 기록을 지우면 모든 기기에서 사라집니다. 접속할 수 없는 머신이 있어도 나머지는 처리합니다. `logs`는 그 머신을 `errors`에 적고, `clear-logs`는 나머지를 지운 뒤 종료 코드 1로 끝납니다. 마지막 두 형태는 hc-mcp 0.1.0이 `~/.config/hc-mcp/logs/`에 남긴 로그 파일도 지웁니다.
+
+한계:
+
+- doc마다 최근 `log.size`개 항목을 유지하며, 1 MiB를 넘게 되면 더 적게 남습니다.
+- 머신의 로그를 함께 보려면 모든 기기의 hc-mcp가 0.2.0 이상이고 `log.doc`이 같아야 합니다. `log.size`가 서로 다르면 가장 작은 값만큼만 남습니다.
+- 그 머신의 herdr-core를 쓸 수 있는 사람은 로그를 읽고 바꿀 수 있고, `from`은 호출한 기기가 스스로 적는 값입니다. 로그는 확인용 기록이지 증거가 아닙니다.
+- hc-mcp 0.1.0의 `log.files` 설정은 계속 받아들이지만 효과가 없습니다.
 
 ## 업데이트
 
@@ -369,11 +384,11 @@ hc-mcp가 관리하는 파일은 모두 `~/.config/hc-mcp/`(Windows는 `%USERPRO
 | 파일 | 쓰는 쪽 | 내용 |
 |---|---|---|
 | `config.json` | 사용자와 감시 mod | 설정. |
-| `logs/` | hc-mcp | 활동 로그 파일. |
+| `logs/` | hc-mcp 0.1.0 | 그 버전의 로그 파일. 이후 버전은 쓰지 않으며 `hc-mcp clear-logs`가 지웁니다. |
 | `spaces.json` | hc-mcp | 머신별 hc-mcp space와 mod 탭. |
 | `locales/` | hc-mcp, 시작할 때마다 | 감시 mod의 번역. 기본 파일은 갱신하고, 사용자가 추가한 파일은 그대로 둡니다. |
 | `MOD_PROMPT.md` | hc-mcp, 시작할 때마다 | 감시 mod 프롬프트. |
-| `executable` | hc-mcp, 시작할 때마다 | 실행 중인 실행 파일의 경로. 감시 mod가 `clear-logs`를 실행할 때 씁니다. |
+| `executable` | hc-mcp, 시작할 때마다 | 실행 중인 실행 파일의 경로. 감시 mod가 활동 로그를 읽고 지울 때 씁니다. |
 | `update.json` | hc-mcp | 마지막으로 릴리스를 확인한 시각과 그 결과. |
 | `hc-mcp` (`hc-mcp.exe`) | 설치 스크립트 | 설치 스크립트로 설치한 실행 파일. |
 

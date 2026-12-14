@@ -8,17 +8,14 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"runtime/debug"
-	"time"
 	_ "time/tzdata"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/CloudHolic/hc-mcp/internal/config"
-	"github.com/CloudHolic/hc-mcp/internal/hc"
 	"github.com/CloudHolic/hc-mcp/internal/herdrapp"
 	"github.com/CloudHolic/hc-mcp/internal/server"
 	"github.com/CloudHolic/hc-mcp/internal/space"
@@ -37,6 +34,8 @@ func main() {
 	switch cmd {
 	case "update":
 		err = runUpdate(os.Args[2:])
+	case "logs":
+		err = runLogs(os.Args[2:])
 	case "clear-logs":
 		err = runClearLogs(os.Args[2:])
 	default:
@@ -61,57 +60,12 @@ func run() error {
 		}
 	})
 
-	home, err := herdrapp.Home()
-	if err != nil {
-		return err
-	}
-
-	installed, err := herdrapp.Installed(home)
-	if err != nil {
-		return err
-	}
-	if !installed {
-		return fmt.Errorf("herdr-app is not installed (looked for %s)", home)
-	}
-
-	appSettings, err := herdrapp.ReadSettings(home)
-	if err != nil {
-		return err
-	}
-
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 
-	var (
-		client       *hc.Client
-		localHome    string
-		resolvePath  func(context.Context, string) (string, error)
-		helloTimeout = 5 * time.Second
-	)
-	if appSettings.WSL != "" {
-		target := *hcPath
-		if !hcExplicit && appSettings.Core != "" {
-			target = appSettings.Core
-		}
-
-		probeCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
-		wsl, err := hc.ResolveWSL(probeCtx, appSettings.WSL, target)
-		cancel()
-		if err != nil {
-			return err
-		}
-
-		client = wsl.Client()
-		localHome = wsl.Home
-		resolvePath = wsl.WindowsPath
-		helloTimeout = 10 * time.Second
-	} else {
-		bin, err := exec.LookPath(*hcPath)
-		if err != nil {
-			return fmt.Errorf("hc not found(%v); pass its path with --hc", err)
-		}
-
-		client = hc.New(bin)
+	c, err := connect(ctx, *hcPath, hcExplicit)
+	if err != nil {
+		return err
 	}
 
 	exe, err := executable()
@@ -158,8 +112,8 @@ func run() error {
 		return err
 	}
 
-	helloCtx, cancel := context.WithTimeout(ctx, helloTimeout)
-	_, err = client.Hello(helloCtx)
+	helloCtx, cancel := context.WithTimeout(ctx, c.helloTimeout)
+	_, err = c.client.Hello(helloCtx)
 	cancel()
 	if err != nil {
 		return fmt.Errorf("cannot reach hc: %w", err)
@@ -170,9 +124,9 @@ func run() error {
 		fmt.Fprintln(os.Stderr, "hc-mcp: herdr-app not found on PATH; run uses only spaces made earlier:", err)
 	}
 
-	spaces := space.NewManager(dir, localHome, app, client)
-	guard := config.Guard{Dir: dir, File: path, Exe: exe, Resolve: resolvePath}
-	srv, err := server.New(store, client, guard, spaces, upd)
+	spaces := space.NewManager(dir, c.home, app, c.client)
+	guard := config.Guard{Dir: dir, File: path, Exe: exe, Resolve: c.resolve}
+	srv, err := server.New(store, c.client, guard, spaces, upd)
 	if err != nil {
 		return err
 	}

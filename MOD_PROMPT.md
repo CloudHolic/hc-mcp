@@ -24,11 +24,13 @@ Everything hc-mcp guarantees to the mod is in the next section. Do not read or d
 All in `~/.config/hc-mcp/` (on Windows, `%USERPROFILE%\.config\hc-mcp\`):
 
 - `config.json`: the settings. hc-mcp only reads it; people and this mod write it. It may not exist, in which case every default below applies.
-- `logs/`: the activity log, described below.
+- `logs/`: log files that hc-mcp 0.1.0 wrote. Later versions neither write nor read them. Leave them alone; `clear-logs` deletes them.
 - `spaces.json`: the spaces hc-mcp made, described under "Spaces". hc-mcp writes it; the mod only reads it.
 - `locales/`: JSON translation catalogs for the mod's UI, described under "Localization". hc-mcp writes the bundled ones (`en.json`, `ko.json`, etc.) on every start and preserves any extra `*.json` files added by the user. The mod only reads this folder.
-- `executable`: the absolute path of the hc-mcp executable, with no trailing newline. hc-mcp writes it every time its server starts. The mod only reads it, to run `clear-logs` (see "Danger Zone").
+- `executable`: the absolute path of the hc-mcp executable, with no trailing newline. hc-mcp writes it every time its server starts. The mod only reads it, to run hc-mcp (see "Running hc-mcp").
 - `update.json` and `MOD_PROMPT.md`: hc-mcp's own files. Leave them alone.
+
+The activity log is not in this folder. Read it as described under "Running hc-mcp".
 
 On Windows when Herdr runs in WSL mode (`settings()?.wsl` is set), hc-mcp still runs on Windows and keeps these files in Windows `%USERPROFILE%\.config\hc-mcp\`, while `home()` returns the WSL Linux home and `appHome()` stays on Windows (`%USERPROFILE%\.config\herdr-app` by default). In WSL mode, locate the Windows hc-mcp folder (for example, the sibling `hc-mcp` directory next to `appHome()` when `appHome()` is under `.config`) instead of `home()`, and confirm in the running app that reading and writing that folder work under WSL. Watching it does not; see "Staying current".
 
@@ -45,16 +47,14 @@ JSON, UTF-8. This is every key, with its default:
   "space_name": "hc-mcp",
   "allow_without_space": false,
   "time_zone": "Local",
+  "device_name": "",
   "tools": { "expose": "allowed", "prefix": "" },
   "config": { "on_invalid": "deny_all" },
   "run": { "wait_seconds": 170, "tail_lines": 50, "prefer": "new", "keep_finished": 20, "on_name_conflict": "suffix" },
   "wait": { "default_seconds": 170 },
   "read": { "default_lines": 200 },
   "file_read": { "default_lines": 2000 },
-  "log": {
-    "enabled": true, "doc": "hc-mcp-log", "size": 500, "summary_chars": 200, "on_failure": "warn",
-    "files": { "enabled": true, "max_bytes": 10485760, "retention_days": 30 }
-  },
+  "log": { "enabled": true, "doc": "hc-mcp-log", "size": 500, "summary_chars": 200, "on_failure": "warn" },
   "update": { "check": true, "tool": false },
   "machines": { "all_remote": false, "allow": [], "local": false },
   "defaults": {
@@ -74,7 +74,7 @@ JSON, UTF-8. This is every key, with its default:
 }
 ```
 
-A key that is missing takes its default. Every value has the type of its default; write no `null` except for `monitor`, and remove a key instead to give it its default. For the hc-mcp version this prompt came with, any key that is not in this list makes the whole file invalid, except inside `monitor`. `monitor` belongs to this mod: hc-mcp never reads what is in it. Keep all of the mod's own settings there. Mods built from earlier copies of this prompt stored `monitor.space_name`; `space_name` replaces it, so remove it from `monitor` when you update such a mod.
+A key that is missing takes its default. Every value has the type of its default; write no `null` except for `monitor`, and remove a key instead to give it its default. For the hc-mcp version this prompt came with, any key that is not in this list makes the whole file invalid, except inside `monitor`, and except `log.files`, a setting of hc-mcp 0.1.0 that is accepted without any effect: do not show it, do not report it as unknown, and leave it in the file. `monitor` belongs to this mod: hc-mcp never reads what is in it. Keep all of the mod's own settings there. Mods built from earlier copies of this prompt stored `monitor.space_name`; `space_name` replaces it, so remove it from `monitor` when you update such a mod.
 
 What the keys mean:
 
@@ -83,12 +83,13 @@ What the keys mean:
 - `space_name`: the name hc-mcp gives the space it makes for each machine. Changing it renames nothing; it applies to spaces made after that.
 - `allow_without_space`: allow `run` on a machine for which hc-mcp has no space and cannot make one now (herdr-app is not open and no space was made earlier, or herdr-app is not on hc-mcp's `PATH`). Terminals started that way are not shown in herdr-app.
 - `time_zone`: the zone for every time hc-mcp writes. `"Local"`, `"UTC"` or an IANA name such as `"Asia/Seoul"`.
+- `device_name`: this device's name in the activity log. Other devices that reach the same machine see it as the origin of a call. Empty records no origin; everything else works the same.
 - `tools.expose`: `"allowed"` lists only the tools that some reachable machine allows. `"all"` lists every tool and refuses disallowed calls when they are made.
 - `tools.prefix`: a prefix for every tool name, for clients that do not group tools by server.
 - `config.on_invalid`: what happens when hc-mcp finds an invalid `config.json` while running. `"deny_all"` refuses every call; `"keep_last"` keeps the last valid settings. If the file is invalid when hc-mcp starts, hc-mcp does not start.
 - `run`: `wait_seconds` is how long `run` waits for a command; `tail_lines` is how many output lines it returns; `prefer` tells the model to start a new terminal per command (`"new"`) or reuse one shell (`"reuse"`); `keep_finished` is how many finished own terminals hc-mcp keeps per machine before it removes the oldest (0 keeps all); `on_name_conflict` gives a name that is taken a number (`"suffix"`) or refuses it (`"error"`).
 - `wait.default_seconds`, `read.default_lines`, `file_read.default_lines`: default limits of those tools.
-- `log`: the activity log. `doc` is a document in the local herdr-core that holds the most recent `size` entries; `summary_chars` is the length limit of `args_summary` and `detail`; `on_failure` either runs a call whose log entry could not be written and warns (`"warn"`), or refuses it (`"deny"`). `files` is the file log the mod reads.
+- `log`: the activity log. `doc` is the name of the document, in the herdr-core of each machine, that holds the log; devices share a machine's log only when they use the same name. `size` is how many of the most recent entries each document keeps; `summary_chars` is the length limit of `args_summary` and `detail`; `on_failure` either runs a call whose log entry could not be written on its machine and warns (`"warn"`), or refuses it (`"deny"`).
 - `update.check`: hc-mcp asks GitHub for a newer release once a day. `update.tool`: the model may update hc-mcp itself.
 - `machines`: which machines the model can reach. `local` is this computer. A remote machine is reachable when `all_remote` is true or its name is in `allow`. Remote machine names are the ones `hc machine ls` shows. An entry in `per_machine` does not make a machine reachable.
 - `defaults`: what applies on every reachable machine unless overridden:
@@ -111,6 +112,7 @@ hc-mcp refuses a file that breaks any of these rules:
 - `name_prefix`: 0 to 16 characters from `a-z 0-9 _ -`.
 - `space_name`: not empty, and not only whitespace.
 - `time_zone`: not empty, and `"Local"`, `"UTC"` or an IANA zone name, with its exact case (`"Asia/Seoul"`). An offset such as `"+09:00"` is not a zone name. If the runtime cannot tell whether a name exists (for example `Intl` is missing), accept it and say it was not checked.
+- `device_name`: at most 64 characters, with no control characters. Spaces around it are ignored.
 - `tools.expose`: `"allowed"` or `"all"`. `tools.prefix`: 0 to 16 characters from `A-Z a-z 0-9 _ -`.
 - `config.on_invalid`: `"deny_all"` or `"keep_last"`.
 - `run`:
@@ -123,7 +125,6 @@ hc-mcp refuses a file that breaks any of these rules:
   - `doc` is 1 to 32 characters from `a-z 0-9 . _ -`, starts with a letter or digit, and is not shaped like a terminal id: `t`, then a digit from 1 to 9, then only letters and digits (`t7`, `t2m`).
   - `size` and `summary_chars` are at least 1.
   - `on_failure` is `"warn"` or `"deny"`.
-  - `files.max_bytes` is at least 1024, and `files.retention_days` is at least 1.
 - `machines.allow`: names that are not empty, each listed once. `per_machine` keys are not empty either.
 - `cwd_roots`: absolute paths only, either `/…` or `C:\…`, `C:/…` or `\\…`.
 - `deny_paths`: no `\`, no empty elements (`a//b` and a trailing `/` are not allowed; a leading `/` is), and each element a valid pattern of Go's `path.Match`: `*`, `?`, and classes such as `[abc]`, `[a-z]` and `[^a-z]`, where a class must be closed and must not be empty, and a range must not run backward.
@@ -155,20 +156,42 @@ hc-mcp makes one space per machine, named `space_name`, whose first tab holds th
 - A machine without a key has no hc-mcp space yet. A recorded space may have been closed since; it is then missing from `spaces()`.
 - hc-mcp replaces the file in one step. A missing file means no records. A file that is not valid JSON means no records too: show the problem; hc-mcp rewrites the file the next time it makes a space.
 
+### Running hc-mcp
+
+A mod cannot read herdr-core documents, so it runs hc-mcp to read and clear the activity log. Read `executable` and run `exec(<that path>, [<arguments>])`:
+
+- `logs [--machine=<name>] [--limit=<n>]` prints the log as one JSON object, described under "Activity log". Without `--machine` it covers this computer and every allowed machine; without `--limit` it prints 200 entries.
+- `clear-logs --id=<id> [--machine=<name>]` removes one entry. Pass the entry's `machine`, and leave `--machine` out when that is `null`.
+- `clear-logs --machine=<name>` removes every entry about one machine.
+- `clear-logs --all` removes everything `logs` can show, plus the log files that hc-mcp 0.1.0 left. Do not run `clear-logs` without any option.
+
+Rules for running it:
+
+- Write each option as one argument with `=`. `--machine=` with nothing after it means this computer.
+- If `executable` does not exist, say that hc-mcp has not recorded its path yet and that restarting hc-mcp once records it.
+- If the output of `logs` is not one JSON object, hc-mcp is older than this mod: say that hc-mcp must be updated and its clients restarted. An exit code of 2, which means an unknown option, says the same for `clear-logs`.
+- If `exec` rejects or the exit code is not 0, show the exit code and stderr. Do not retry on your own.
+- `logs` can take over 5 seconds and `clear-logs` over 10 seconds while a machine does not answer. Never start a run while the same copy's previous one is still going, and keep showing the entries you have until the new ones arrive.
+- In WSL mode, check in the running app where the mod's local `exec` runs. `executable` holds a Windows path. If `exec` runs inside WSL, convert the path with `wslpath -u` and run it there through Windows interop.
+
 ### Activity log
 
-hc-mcp records every tool call, including refused ones. The mod reads the file log, not the document in herdr-core, because a mod cannot read core documents without a helper process.
-
-- Location: `~/.config/hc-mcp/logs/`. If `log.enabled` or `log.files.enabled` is false, nothing is written there: say so instead of showing an empty log.
-- Files are named by date, in `time_zone`: `YYYY-MM-DD.jsonl`. When a file would grow past `log.files.max_bytes`, the next ones are `YYYY-MM-DD.1.jsonl`, `YYYY-MM-DD.2.jsonl`, and so on. Newer entries are at the end of the file with the highest number for the latest date. hc-mcp deletes files older than `log.files.retention_days`.
-- Each line is one JSON object:
+hc-mcp records every tool call, including refused ones. It keeps an entry in the herdr-core of the machine the call was about, so calls that other devices made to that machine are in its log too. Calls not about one machine, calls about a machine the settings do not allow, and entries that could not be written on their machine stay on the computer that made the call. `logs` joins all of these into one list, removes duplicates and sorts it, so the mod only displays it.
 
 ```json
-{"id":"…","ts":"2026-11-19T14:03:22.418+09:00","tool":"run","machine":"edgexpert-dev","target":"edgexpert-dev/t7","args_summary":"{\"cmd\":\"make test\",\"purpose\":\"run the tests\"}","result":"ok"}
+{
+  "entries": [
+    {"id":"…","ts":"2026-11-19T14:03:22.418+09:00","from":"laptop","tool":"run","machine":"edgexpert-dev","target":"edgexpert-dev/t7","args_summary":"{\"cmd\":\"make test\",\"purpose\":\"run the tests\"}","result":"ok"}
+  ],
+  "more": true,
+  "errors": {"edgexpert": "hc doc.get: context deadline exceeded"}
+}
 ```
 
+- `entries`: newest first. In each entry:
   - `id`: an opaque string. Do not assume its length.
-  - `ts`: when the call started, with a UTC offset. Parse it before you compare: offsets change with daylight saving time.
+  - `ts`: when the call started, with a UTC offset. Parse it before you compare: offsets differ between devices and change with daylight saving time.
+  - `from`: the `device_name` of the device that made the call. Absent when that device has none.
   - `tool`: the tool name without `tools.prefix`. `"cleanup"` marks a finished terminal that hc-mcp removed by itself.
   - `machine`: the machine name, `""` for this computer, or `null` when the call is not about one machine.
   - `target`: the terminal address or file path, or `""`.
@@ -177,10 +200,13 @@ hc-mcp records every tool call, including refused ones. The mod reads the file l
     - `"ok"`.
     - `"denied"`: refused by the settings.
     - `"error"`: failed for another reason.
-    - `"pending"`: written before the call ran, under `log.on_failure: "deny"`.
+    - `"pending"`: written before the call ran, under `log.on_failure: "deny"`. The result replaces it.
   - `detail`: present for `denied` and `error`. It is the message.
-- A `pending` line is followed later by a line with the same `id` and the result. The last line with an `id` is that call's result.
-- A file can be larger than `readTextFile` allows. Read with `readFile` from `fs/promises`.
+- `more`: whether older entries were left out. Run `logs` again with a larger `--limit` to get them.
+- `errors`: the machines whose log could not be read, with the reason. `""` is this computer, including a `config.json` that could not be read. The entries of the other machines are still complete, and the exit code is still 0.
+- Anything on stderr with exit code 0 is a note, such as how many malformed entries were skipped.
+- `logs` connects only to machines the settings allow, unless `--machine` names one. What a machine logged while it was allowed stays on that machine after it is turned off.
+- If `log.enabled` is false, hc-mcp records nothing new: say so above the entries that are still there.
 
 ## What the mod does
 
@@ -189,16 +215,16 @@ hc-mcp records every tool call, including refused ones. The mod reads the file l
 The mod has three views. Read the props with `props()` or in `init(props, cx)` and pick the view from them:
 
 - **Machine view**, when the props have a `machine` string (`typeof props?.machine === "string"`). hc-mcp opens the mod this way as the first tab of each machine's hc-mcp space, with the props `{"machine": "<name>"}` (`""` for this computer).
-  - Show that machine's name at the top, then its own terminals and its activity: only log entries whose `machine` is that machine. Each machine has a space of its own—this computer is a managed machine too, not a global hub—so there is no control for picking another machine and no settings button here.
+  - Show that machine's name at the top, then its own terminals and its activity: run `logs` with `--machine=<that machine>`. Each machine has a space of its own—this computer is a managed machine too, not a global hub—so there is no control for picking another machine and no settings button here.
   - Keep the root container background square with no outer rounded corners or outer border, so layouts that use `corners` (such as Herdr's default `main` layout) cut the pane cleanly without disabling corner rounding.
   - Do not rename or move the tab. hc-mcp names it and keeps it first.
 - **Global view (overlay)**, when the props have `overlay` (its overlay id), no `machine` string, and `view` is neither `"launcher"` nor `"remove"`. That is a copy opened with `mod.open`, which the command palette entry below runs, or the dialog that the global launcher opens.
-  - Title it with `space_name`. Split it into two parts the user switches between: **Activity** (cross-machine activity log, including entries whose `machine` is `null`, as described under "Activity log") and **Settings** (as described under "Settings"). Support an optional `tab` prop (`"activity"` or `"settings"`) so the global launcher can open directly to the section the user clicked. It shows no terminals.
+  - Title it with `space_name`. Split it into two parts the user switches between: **Activity** (the logs of all machines as one list in time order, including entries whose `machine` is `null`, as described under "Activity log") and **Settings** (as described under "Settings"). Support an optional `tab` prop (`"activity"` or `"settings"`) so the global launcher can open directly to the section the user clicked. It shows no terminals.
   - In `mod.json`, add two command palette entries: `hc-mcp: Settings & Activity` (`"command": "mod.open"`, `"args": { "name": "hc-mcp" }`, `"words": "mcp settings activity log permissions"`), so the global view opens from any space, and `hc-mcp: Remove mod` (`"command": "hc-mcp.uninstall"`, no `args`, `"words": "remove uninstall delete clean reset"`), described under "Removing the mod". Give the overlay a size that fits the settings, through `mod.json` `"overlay"` for `mod.open` and through `width` and `height` for `openOverlay`; read `~/.config/herdr-app/AGENTS.md` for what these accept, and confirm the size in the app.
 - **Always-visible global launcher**, when `props?.view === "launcher"`, or when the props have neither a `machine` string nor `overlay` (such as a layout block without props or `herdr-app check`).
   - Lives outside every machine space so global activity and settings are always one click away from any space.
   - Shows a clean, quiet summary at a glance: the official `hc-mcp` icon (see "Icon"), `hc-mcp`, and the count of currently running own terminals across machines (or a quiet idle state when 0). Do **not** show total recent call counts or routine settings warning counts on the launcher—those warnings belong inside Settings. Show a config error indicator on the launcher only when `config.json` is invalid.
-  - For `denied` and `error` log entries, show **only unseen counts** since the user last viewed Global Activity (counting across all machines, including disabled or removed ones, so blocked attempts against disabled machines never go unnoticed). Keep the last-seen watermark (for example the latest seen entry's parsed timestamp or `id`) in `shared(...)` so opening or viewing Global Activity clears the badge immediately across every copy without writing `config.json`. When no watermark is stored yet on first launch, initialize it to the latest existing entry (or current time) so old historical logs do not light up the badge right away. Clicking opens the Global view overlay (`openOverlay({ mod: "hc-mcp", kind: "dialog", width, height, props: { tab } })` or `run("mod.open", { name: "hc-mcp" })`).
+  - For `denied` and `error` log entries, show **only unseen counts** since the user last viewed Global Activity (counting across all machines, including disabled or removed ones, so blocked attempts against disabled machines never go unnoticed). Run `logs` once a minute for this. Calls that other devices made count too. Keep the last-seen watermark (for example the latest seen entry's parsed timestamp or `id`) in `shared(...)` so opening or viewing Global Activity clears the badge immediately across every copy without writing `config.json`. When no watermark is stored yet on first launch, initialize it to the latest existing entry (or current time) so old historical logs do not light up the badge right away. Clicking opens the Global view overlay (`openOverlay({ mod: "hc-mcp", kind: "dialog", width, height, props: { tab } })` or `run("mod.open", { name: "hc-mcp" })`).
   - **Placement** (follow the layout rules in `~/.config/herdr-app/AGENTS.md`):
     - Preferred spot: a compact block in the sidebar right above `sidebar-footer` (outside the spaces list, at the same global level as Herdr's own Settings), with `"props": { "view": "launcher" }`. Match the sidebar's style and collapse to an icon with a compact status/warning indicator and tooltip when the sidebar is narrow (such as `< 160` px, as `sheet-side` and `workspace-chrome` do; check via `on_size_change` or `layout()`). If the sidebar is hidden (for example under `sidebar_button: "hide"`), the command palette entry remains available to open the global view. If the active layout has no sidebar, use an equivalent global bar or `floating` block that fits that layout.
     - Check the active layout (`shared("layout")`). If it is a personal layout, add the launcher block to it. Never edit Herdr's shipped read-only layouts (`main`, `terminals`, `win98`) directly, because Herdr resets them on restart: if a shipped layout is active, ask the user whether to clone it (`layout.clone`) and add the sidebar launcher block to the clone, or leave the shipped layout untouched and use a persistent floating launcher window instead (`openOverlay({ mod: "hc-mcp", props: { view: "launcher" }, kind: "window", key: "hc-mcp-launcher", keep: true })`, toggled from inside the Global view and closable when `props.overlay` is set).
@@ -249,19 +275,27 @@ In the machine view, show that machine's own terminals, newest first.
 
 ### Activity log
 
-- Show the most recent 200 entries, newest first, and older ones on request: time, tool, machine, target, result, and the summary and detail on request. Show `ts` as written; it is already in the user's `time_zone`. Make `denied` and `error` stand out. Show `pending` as still running.
-- Let the user filter by result.
+- Show the most recent 200 entries, newest first, and older ones on request: time, tool, machine, target, result, the `from` device when there is one, and the summary and detail on request. Show `ts` as written: it is in the `time_zone` of the device that made the call. Add its offset when it differs from that of the entries next to it. Make `denied` and `error` stand out. Show `pending` as still running.
+- The global view shows one list with the entries of every machine, in time order. Do not split it by machine.
+- Let the user filter by result, and by `from` when the loaded entries carry more than one value of it (an absent `from` is a choice too).
+- Show the machines in `errors` above the list with their reasons, next to the entries that could be read.
 - In the global view, define **active** machines as currently reachable machines: this computer (`""`) when `machines.local` is true, plus remote machines currently in `machines()` when `machines.all_remote` is true or their name is in `machines.allow`.
   - Default the machine filter to **Active**: active machines plus entries whose `machine` is `null` (non-machine calls).
   - When the loaded entries include calls for inactive (disabled or removed) machines that the current filter hides, show a banner above the list reporting how many inactive-machine entries are hidden, highlighting how many of them are `denied` (so blocked attempts against a disabled machine never go unnoticed), with a button to switch to **All**.
-  - Offer machine filter choices for **Active**, **All**, **No machine** (`machine: null`), each active machine, and (visually separated or muted) inactive machines that appear in the loaded log or config so the user can still inspect a specific past machine's history.
+  - Offer machine filter choices for **Active**, **All**, **No machine** (`machine: null`), each active machine, and (visually separated or muted) inactive machines that appear in the loaded log or config so the user can still inspect a specific past machine's history. When one machine is chosen, run `logs` with `--machine=<name>`: for an inactive machine this is the only way to read what is kept on it. When hc no longer knows that machine, only the entries kept on this computer are left; show them without treating the error as a failure.
   - Whenever an entry for an inactive machine is shown (under **All** or when filtered to that machine), mark its machine name with a subtle badge: `off` if the machine is still in `machines()`, or `removed` if it is not.
+- Let the user delete entries at three levels. Each asks for confirmation, says that the entries cannot be restored, and, when they are about a remote machine, that they disappear on every device that reaches it:
+  - **One entry**: an action on each entry runs `clear-logs` with `--id` and that entry's `machine`.
+  - **One machine**: an action in the machine view, and in the global view while one machine is chosen in the filter, runs `clear-logs` with `--machine`. Name the machine in the dialog.
+  - **Everything**: "Clear activity log" in the Danger Zone.
+  - Afterwards, run `logs` again whatever the exit code was, because some entries may be gone even when a machine failed. Show stderr when the exit code is not 0.
 
 ### Staying current
 
 - Terminals and spaces: rely on the live data in `herdr.d.ts`.
-- Settings, `spaces.json`, `locales/` and log: wait on `watchFolder` for `~/.config/hc-mcp/`, and reload what changed (including added or edited `*.json` files under `locales/`). Reload everything each time a watch starts, and when a batch contains the folder itself. On Windows, paths may use `\` and any case, so compare them that way. If the folder does not exist yet or the watch fails, fall back to a slow timer.
-- In WSL mode, `watchFolder` can wait forever without reporting a change or failing, for the Windows hc-mcp folder as well as for Linux paths. Do not rely on it there: while a view is shown, reload the settings, `spaces.json`, `locales/` and the log every 5 seconds.
+- Settings, `spaces.json` and `locales/`: wait on `watchFolder` for `~/.config/hc-mcp/`, and reload what changed (including added or edited `*.json` files under `locales/`). Reload everything each time a watch starts, and when a batch contains the folder itself. On Windows, paths may use `\` and any case, so compare them that way. If the folder does not exist yet or the watch fails, fall back to a slow timer.
+- In WSL mode, `watchFolder` can wait forever without reporting a change or failing, for the Windows hc-mcp folder as well as for Linux paths. Do not rely on it there: while a view is shown, reload the settings, `spaces.json` and `locales/` every 5 seconds.
+- Activity log: nothing reports a new entry. Run `logs` when a view that shows the log opens, and every 15 seconds while it is shown. Do not run it for a view that is not shown, except for the launcher's count.
 
 ### Icon
 
@@ -291,11 +325,9 @@ hc-mcp ships file-based UI translation catalogs under `~/.config/hc-mcp/locales/
 Give the **Danger Zone** a section of its own in the global view's Settings, placed last and visibly apart from the other settings (for example with a red accent). If Settings is split into sections that the user switches between, the Danger Zone is one of them and is shown only while it is selected; do not append it to the other sections. It holds three actions. Each one opens a confirmation dialog first, and its confirm button is red. Nothing happens on a single click.
 
 1. **Clear activity log**
-   - The dialog says that every hc-mcp log file in `~/.config/hc-mcp/logs/` is deleted and cannot be restored, that settings are not changed, and that hc-mcp keeps recording new calls while logging is on.
-   - On confirm, read `executable` and run `exec(<that path>, ["clear-logs"])`. hc-mcp deletes only its own log files and prints `removed <n> log files`. If it cannot delete some files, it still deletes the rest, writes the failures to stderr and exits with code 1.
-   - On exit code 0, show how many files were removed, move the unseen `denied`/`error` watermark to now, and reload the log.
-   - If `executable` does not exist, say that hc-mcp has not recorded its path yet and that restarting hc-mcp once records it. If `exec` rejects or the exit code is not 0, show the exit code and stderr. Do not retry on your own.
-   - In WSL mode, check in the running app where the mod's local `exec` runs. `executable` holds a Windows path. If `exec` runs inside WSL, convert the path with `wslpath -u` and run it there through Windows interop.
+   - The dialog says that the activity log of this computer and of every allowed machine is deleted and cannot be restored, and that it disappears on every device that reaches those machines. Name the machines. It also says that settings are not changed, and that hc-mcp keeps recording new calls while logging is on.
+   - On confirm, run `clear-logs --all` as described under "Running hc-mcp". It prints `removed <n> log files` and `removed <n> entries`. If it cannot reach a machine, it still clears the rest, writes the failures to stderr and exits with code 1.
+   - On exit code 0, show how many entries were removed. On exit code 1, show which machines failed. In both cases, move the unseen `denied`/`error` watermark to now and reload the log.
 2. **Reset settings**
    - The dialog says that every setting returns to its default, and that the defaults reach no machine at all (`machines.local` is false and `machines.allow` is empty). It also says that a running hc-mcp applies this from its next call, and that `monitor` (the mod's own settings, such as the language) is kept. If `config.json` is not valid JSON, it says instead that `monitor` cannot be kept and the file becomes `{}`.
    - On confirm, write `config.json` as an object that holds only `monitor`, or `{}` when there is no `monitor` or the file is not valid JSON, with `writeTextFile` as under "Writing the settings". This also removes keys this prompt does not list.

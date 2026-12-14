@@ -2,7 +2,6 @@
 package activity
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/json"
@@ -43,6 +42,8 @@ type Entry struct {
 	ArgsSummary string  `json:"args_summary"`
 	Result      string  `json:"result"`
 	Detail      string  `json:"detail,omitempty"`
+
+	at time.Time // Ts, once Read has parsed it
 }
 
 // NewEntry starts an entry for tool at the given time, with a fresh id.
@@ -71,7 +72,17 @@ func (e Entry) storedOn(on string) Entry {
 	return e
 }
 
-// Log writes entries to the log document of a core.
+// seenFrom undoes storedOn: it returns an entry kept on the core of machine on under the names used here.
+func (e Entry) seenFrom(on string) Entry {
+	e.Machine = &on
+	if e.Target != "" && !strings.HasPrefix(e.Tool, "file_") {
+		e.Target = on + "/" + e.Target
+	}
+
+	return e
+}
+
+// Log reads and writes the log documents of cores.
 type Log struct {
 	hc *hc.Client
 
@@ -107,7 +118,7 @@ func (l *Log) Put(ctx context.Context, s config.Log, on string, entries ...Entry
 	}
 	defer done()
 
-	return l.update(ctx, s, on, func(doc []json.RawMessage) []json.RawMessage {
+	return l.update(ctx, s.Doc, on, func(doc []json.RawMessage) []json.RawMessage {
 		for i, e := range entries {
 			if at := find(doc, e.ID); at >= 0 {
 				doc[at] = lines[i]
@@ -116,7 +127,7 @@ func (l *Log) Put(ctx context.Context, s config.Log, on string, entries ...Entry
 			}
 		}
 
-		return doc
+		return trim(doc, s.Size)
 	})
 }
 
@@ -139,28 +150,70 @@ func (l *Log) turn(ctx context.Context, on string) (func(), error) {
 	}
 }
 
+// Remove deletes the entries that match from the log document doc on the core of machine on, or on this core
+// when on is empty, and returns how many. match sees entries as that core keeps them.
+func (l *Log) Remove(ctx context.Context, doc, on string, match func(Entry) bool) (int, error) {
+	n := 0
+	err := l.update(ctx, doc, on, func(entries []json.RawMessage) []json.RawMessage {
+		kept := slices.DeleteFunc(entries, func(raw json.RawMessage) bool {
+			// A malformed entry is matched by whatever could be read of it, so that it can be removed too.
+			var e Entry
+			_ = json.Unmarshal(raw, &e)
+			return match(e)
+		})
+
+		n = len(entries) - len(kept)
+		if n == 0 {
+			return nil
+		}
+
+		return kept
+	})
+	if err != nil {
+		return 0, err
+	}
+
+	return n, nil
+}
+
 // update rewrites the document with change applied, starting over when another writer got there first.
+// Nothing is written when change returns nil.
 // Entries are kept as the bytes hc returned, so entries written by others survive without being parsed.
-func (l *Log) update(ctx context.Context, s config.Log, on string, change func([]json.RawMessage) []json.RawMessage) error {
+func (l *Log) update(ctx context.Context, doc, on string, change func([]json.RawMessage) []json.RawMessage) error {
 	for range attempts {
-		value, version, err := l.hc.DocGet(ctx, on, s.Doc)
+		entries, version, err := l.load(ctx, doc, on)
 		if err != nil {
 			return err
 		}
 
-		var doc []json.RawMessage
-		if json.Unmarshal(value, &doc) != nil {
-			return fmt.Errorf("log doc %q does not hold an array", s.Doc)
+		entries = change(entries)
+		if entries == nil {
+			return nil
 		}
 
-		_, err = l.hc.DocSet(ctx, on, s.Doc, trim(change(doc), s.Size), version)
+		_, err = l.hc.DocSet(ctx, on, doc, entries, version)
 
 		if e, ok := errors.AsType[*hc.Error](err); !ok || e.Kind != "conflict" {
 			return err
 		}
 	}
 
-	return fmt.Errorf("log doc %q kept changing", s.Doc)
+	return fmt.Errorf("log doc %q kept changing", doc)
+}
+
+// load reads the log document doc from the core of machine on.
+func (l *Log) load(ctx context.Context, doc, on string) ([]json.RawMessage, uint64, error) {
+	value, version, err := l.hc.DocGet(ctx, on, doc)
+	if err != nil {
+		return nil, 0, err
+	}
+
+	var entries []json.RawMessage
+	if json.Unmarshal(value, &entries) != nil {
+		return nil, 0, fmt.Errorf("log doc %q does not hold an array", doc)
+	}
+
+	return entries, version, nil
 }
 
 // find returns the position of the entry with id, or -1.
@@ -190,23 +243,4 @@ func trim(doc []json.RawMessage, size int) []json.RawMessage {
 	}
 
 	return doc
-}
-
-func encode(entries []Entry) ([]json.RawMessage, error) {
-	out := make([]json.RawMessage, len(entries))
-
-	for i, e := range entries {
-		var b bytes.Buffer
-		enc := json.NewEncoder(&b)
-
-		// Summaries such as "<11 bytes>" stay readable in the files instead of becoming \u003c escapes.
-		enc.SetEscapeHTML(false)
-		if err := enc.Encode(e); err != nil {
-			return nil, err
-		}
-
-		out[i] = bytes.TrimSuffix(b.Bytes(), []byte("\n"))
-	}
-
-	return out, nil
 }
