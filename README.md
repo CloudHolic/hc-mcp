@@ -195,7 +195,7 @@ Rather than editing the file by hand, you can build the monitor mod and change s
 
 The prompt fixes what the mod shows and does, not its exact layout, so your mod may look different from the screenshot.
 
-hc-mcp writes the prompt that matches its version to `~/.config/hc-mcp/MOD_PROMPT.md` and syncs the bundled locale files under `~/.config/hc-mcp/locales/` every time it starts, preserving any extra locale files you added. To change the prompt, copy it elsewhere first. If the mod breaks after a herdr-app or hc-mcp update, give the current copy to the agent again; it updates the existing mod.
+hc-mcp writes the prompt that matches its version to `~/.config/hc-mcp/MOD_PROMPT.md` and syncs the bundled locale files under `~/.config/hc-mcp/locales/` every time it starts, preserving any extra locale files you added. To change the prompt, copy it elsewhere first. Give the current copy to the agent again after every hc-mcp update, and when the mod breaks after a herdr-app update. The request is the same as the first time: the prompt covers both a new mod and an update from any earlier version.
 
 ## Tools
 

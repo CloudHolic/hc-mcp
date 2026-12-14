@@ -216,7 +216,7 @@
     "removing": "제거 중...",
     "failed_title": "제거 실패",
     "toast_title": "hc-mcp mod가 제거되었습니다",
-    "toast_body": "herdr-app에서 hc-mcp를 제거했습니다. ~/.config/hc-mcp/ (config.json, locales/, MOD_PROMPT.md)는 보존되었습니다."
+    "toast_body": "herdr-app에서 hc-mcp를 제거했습니다. ~/.config/hc-mcp/ (config.json, locales/, MOD_PROMPT.md)와 활동 기록은 보존되었습니다."
   },
   "danger_zone": {
     "title": "위험 구역",

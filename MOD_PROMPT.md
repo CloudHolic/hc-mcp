@@ -1,8 +1,8 @@
 # Build the hc-mcp monitor mod for herdr-app
 
-Give this whole file to a coding agent running on the computer where herdr-app is installed. The agent builds a herdr-app mod that shows what hc-mcp does and edits its settings.
+Give this whole file to a coding agent running on the computer where herdr-app is installed. The agent builds a herdr-app mod that shows what hc-mcp does and edits its settings, or updates the one that is already there.
 
-hc-mcp writes this file to `~/.config/hc-mcp/MOD_PROMPT.md` every time it starts, so that copy always matches the installed hc-mcp. If the mod breaks after a herdr-app update, or after hc-mcp is updated, give the file to the agent again. If a mod built from an earlier copy exists, update that mod instead of building a second one, and keep what it stored under `monitor`.
+hc-mcp writes this file to `~/.config/hc-mcp/MOD_PROMPT.md` every time it starts, so that copy always matches the installed hc-mcp. Give it to the agent the first time, after every hc-mcp update, and when the mod breaks after a herdr-app update. The request is the same each time, whichever version the mod was built for: this file is all the agent needs.
 
 ---
 
@@ -14,6 +14,22 @@ You are building a herdr-app mod for hc-mcp. hc-mcp is an MCP server that gives 
 2. Put the mod in `~/.config/herdr-app/mods/hc-mcp/`. hc-mcp opens it by that folder name, so do not pick another one. Set `mod.json` `"place": "none"`: the mod appears where hc-mcp opens it, in the global launcher slot you set up, and in the global overlay (see "Where the mod appears").
 3. `herdr-app check` runs `init()` for real. While `checking()` is true, do not write files or run `exec` or `hc`.
 4. You are not done until `herdr-app check ~/.config/herdr-app/mods/hc-mcp` passes and the mod works in the running app. The check renders once with no live data, so also look at the mod in the app (`herdr-app shot` captures the window) to confirm what this prompt asks you to confirm there. If `spaces.json` (below) records a space for this computer whose tab is open, look at the mod there. Otherwise open a copy for testing with `herdr-app do tab.new '{"mod":"hc-mcp","props":{"machine":""}}'` and close that tab when you are done. Look at the global view with `herdr-app do mod.open '{"name":"hc-mcp"}'`, and close it with `herdr-app do overlay.close '{}'`. Also confirm that the always-visible global launcher appears cleanly in the window (including when the sidebar is collapsed, if placed in the sidebar) and opens the global view. Do not create, close or change hc-mcp's spaces yourself.
+5. The log and the settings you test with are the user's real ones, and entries about a remote machine disappear on every device that reaches it. To test clearing a machine's log, clearing the whole log, resetting the settings or removing the mod, open the confirmation dialog, check it and cancel it. To test deleting one entry, ask the user which entry may go. Put back any setting you change for a test.
+
+### New mod or update
+
+This file describes the mod as it must be now. It does not list what changed, because the mod may be missing or may come from any earlier copy of this file. Look at `~/.config/herdr-app/mods/hc-mcp/` first, and do not ask the user which case it is:
+
+- **No such folder**: build the mod from this file. The user may still have settings, entries or a launcher block from before; keep them.
+- **The folder exists**: update that mod, however old or unfinished it is. Do not start over and do not build a second one.
+  1. Read this whole file and all of the mod's code before you change anything. Then go through the file section by section and compare each statement with what the mod does. Do not go by a version number or by comments in the mod.
+  2. Change what differs and add what is missing. This file wins over the mod's code: hc-mcp may have changed where it keeps data, which commands it has and which settings exist.
+  3. Delete what the mod still does but this file no longer describes: reading files or fields, settings controls, and text keys that are not in `locales/*.json` anymore. A feature the user asked for beyond this file stays, as long as it does not depend on something that is gone.
+  4. Leave the screens, layout and behavior that already match as they are, including where the launcher is, and keep what is stored under `monitor`. Treat a value an earlier mod stored in a form the code no longer understands, such as the launcher's watermark, as missing.
+
+In both cases, handle what earlier versions left as described under "What earlier versions left". At the end, tell the user what you built, changed and removed, and what you could not confirm in the running app.
+
+If `~/.config/hc-mcp/` does not exist, hc-mcp has not run on this computer yet. Ask the user to start it once before you continue, because it writes the files described below.
 
 Everything hc-mcp guarantees to the mod is in the next section. Do not read or depend on anything else about hc-mcp.
 
@@ -24,13 +40,12 @@ Everything hc-mcp guarantees to the mod is in the next section. Do not read or d
 All in `~/.config/hc-mcp/` (on Windows, `%USERPROFILE%\.config\hc-mcp\`):
 
 - `config.json`: the settings. hc-mcp only reads it; people and this mod write it. It may not exist, in which case every default below applies.
-- `logs/`: log files that hc-mcp 0.1.0 wrote. Later versions neither write nor read them. Leave them alone; `clear-logs` deletes them.
 - `spaces.json`: the spaces hc-mcp made, described under "Spaces". hc-mcp writes it; the mod only reads it.
 - `locales/`: JSON translation catalogs for the mod's UI, described under "Localization". hc-mcp writes the bundled ones (`en.json`, `ko.json`, etc.) on every start and preserves any extra `*.json` files added by the user. The mod only reads this folder.
 - `executable`: the absolute path of the hc-mcp executable, with no trailing newline. hc-mcp writes it every time its server starts. The mod only reads it, to run hc-mcp (see "Running hc-mcp").
 - `update.json` and `MOD_PROMPT.md`: hc-mcp's own files. Leave them alone.
 
-The activity log is not in this folder. Read it as described under "Running hc-mcp".
+The activity log is not in this folder. Read it as described under "Running hc-mcp". Anything else in the folder comes from another version of hc-mcp or from the user: leave it alone.
 
 On Windows when Herdr runs in WSL mode (`settings()?.wsl` is set), hc-mcp still runs on Windows and keeps these files in Windows `%USERPROFILE%\.config\hc-mcp\`, while `home()` returns the WSL Linux home and `appHome()` stays on Windows (`%USERPROFILE%\.config\herdr-app` by default). In WSL mode, locate the Windows hc-mcp folder (for example, the sibling `hc-mcp` directory next to `appHome()` when `appHome()` is under `.config`) instead of `home()`, and confirm in the running app that reading and writing that folder work under WSL. Watching it does not; see "Staying current".
 
@@ -74,7 +89,7 @@ JSON, UTF-8. This is every key, with its default:
 }
 ```
 
-A key that is missing takes its default. Every value has the type of its default; write no `null` except for `monitor`, and remove a key instead to give it its default. For the hc-mcp version this prompt came with, any key that is not in this list makes the whole file invalid, except inside `monitor`, and except `log.files`, a setting of hc-mcp 0.1.0 that is accepted without any effect: do not show it, do not report it as unknown, and leave it in the file. `monitor` belongs to this mod: hc-mcp never reads what is in it. Keep all of the mod's own settings there. Mods built from earlier copies of this prompt stored `monitor.space_name`; `space_name` replaces it, so remove it from `monitor` when you update such a mod.
+A key that is missing takes its default. Every value has the type of its default; write no `null` except for `monitor`, and remove a key instead to give it its default. For the hc-mcp version this prompt came with, any key that is not in this list makes the whole file invalid, except inside `monitor` and except the retired keys under "What earlier versions left". `monitor` belongs to this mod: hc-mcp never reads what is in it. Keep all of the mod's own settings there.
 
 What the keys mean:
 
@@ -163,7 +178,7 @@ A mod cannot read herdr-core documents, so it runs hc-mcp to read and clear the 
 - `logs [--machine=<name>] [--limit=<n>]` prints the log as one JSON object, described under "Activity log". Without `--machine` it covers this computer and every allowed machine; without `--limit` it prints 200 entries.
 - `clear-logs --id=<id> [--machine=<name>]` removes one entry. Pass the entry's `machine`, and leave `--machine` out when that is `null`.
 - `clear-logs --machine=<name>` removes every entry about one machine.
-- `clear-logs --all` removes everything `logs` can show, plus the log files that hc-mcp 0.1.0 left. Do not run `clear-logs` without any option.
+- `clear-logs --all` removes everything `logs` can show, plus the log files that an earlier version may have left. Do not run `clear-logs` without any option.
 
 Rules for running it:
 
@@ -207,6 +222,14 @@ hc-mcp records every tool call, including refused ones. It keeps an entry in the
 - Anything on stderr with exit code 0 is a note, such as how many malformed entries were skipped.
 - `logs` connects only to machines the settings allow, unless `--machine` names one. What a machine logged while it was allowed stays on that machine after it is turned off.
 - If `log.enabled` is false, hc-mcp records nothing new: say so above the entries that are still there.
+
+### What earlier versions left
+
+Any of these may be on this computer, whichever version the user had before. None of them needs to exist, so do not depend on one and do not mention one that is missing.
+
+- `~/.config/hc-mcp/logs/`: log files. hc-mcp no longer writes or reads them, so the mod must not read them either. Leave them alone; `clear-logs --all` deletes them.
+- `log.files` in `config.json`: settings of those files, accepted without any effect. Do not show them, do not report them as unknown, and leave them in the file.
+- `monitor.space_name` in `config.json`: replaced by `space_name`. Remove it from `monitor` when you update the mod.
 
 ## What the mod does
 
@@ -254,7 +277,7 @@ The mod has three views. Read the props with `props()` or in `init(props, cx)` a
 
 - Write with `writeTextFile(path, text, expected)`. Pass the exact text you read, or `null` when there was no file. It replaces the file in one step, and only if nobody changed it since you read it. If it rejects, read the file again: if the text changed, apply the user's change to what is there now and try again; if it did not, the write failed for another reason, so show the error.
 - `~/.config/hc-mcp/` exists once hc-mcp has run on this computer. If it does not exist, say so instead of creating it.
-- Change only the keys the user changed. Keep every other key as it is. Writing the whole file back with your own indentation is fine. A key this prompt does not list may come from a newer hc-mcp than the one this mod was built for: keep it, do not block saving, and suggest rebuilding the mod from the current `~/.config/hc-mcp/MOD_PROMPT.md`. Never add a key outside `monitor`.
+- Change only the keys the user changed. Keep every other key as it is. Writing the whole file back with your own indentation is fine. A key this prompt does not list, not even as retired, may come from a newer hc-mcp than the one this mod was built for: keep it, do not block saving, and suggest giving an agent the current `~/.config/hc-mcp/MOD_PROMPT.md` to update the mod. Never add a key outside `monitor`.
 - A file that is not valid JSON cannot be edited key by key. Show the parse error, and let the user fix the file or, after confirming, replace it with `{}` (every default).
 
 ### Spaces
@@ -347,12 +370,12 @@ Provide a removal action so the user can cleanly strip hc-mcp's UI from herdr-ap
   2. Remove any `hc-mcp` entries (`content?.mod === "hc-mcp"`, both in `children` and in `floating`—note that `floating` items omit `"type"`) from personal layout files under `${appHome()}/layouts/`. Skip Herdr's shipped layouts (`main`, `terminals`, `win98`, or any layout listed as `"layout:<name>"` in `${appHome()}/installed.json`). Apply the updated active personal layout via `run("layout.set", { layout })` and write any other modified personal layout files with `writeTextFile`.
   3. Close open `hc-mcp` mod panes and tabs: for each pane in `panes()` with `mod === "hc-mcp"`, close its tab with `run("tab.close", { id: p.tab, confirmed: true })` when it is the tab's only pane (if that was the space's only tab, Herdr closes the empty space automatically; any space that still has running terminals stays open so terminals are not killed), or close only that pane with `run("pane.close", { pane: p.pane })` when the tab is split.
   4. If a persistent floating launcher window (`keep: true`) is open, close it with `closeOverlay` (track its overlay id in `shared(...)`) so Herdr clears its kept state.
-  5. Close any other open `hc-mcp` overlay (such as the global overlay) with `closeOverlay`, delete `${appHome()}/mods/hc-mcp/` recursively using `readdir(..., { withFileTypes: true })`, `unlink`, and `rmdir` from `fs/promises` (`fs/promises` has no `rm`), post a `notify` toast confirming removal and noting that `~/.config/hc-mcp/` (`config.json`, `logs/`, `locales/`, `MOD_PROMPT.md`) was preserved, and close the confirmation dialog last with `closeOverlay` so the removal task is not canceled before deletion completes.
-- **What it keeps**: Never delete `~/.config/hc-mcp/` or anything inside it (`config.json`, `logs/`, `spaces.json`, `locales/`, `MOD_PROMPT.md`). The user can either rebuild the mod cleanly from `~/.config/hc-mcp/MOD_PROMPT.md` with their settings intact, or remove the hc-mcp binary and `~/.config/hc-mcp/` to uninstall completely.
+  5. Close any other open `hc-mcp` overlay (such as the global overlay) with `closeOverlay`, delete `${appHome()}/mods/hc-mcp/` recursively using `readdir(..., { withFileTypes: true })`, `unlink`, and `rmdir` from `fs/promises` (`fs/promises` has no `rm`), post a `notify` toast confirming removal and noting that `~/.config/hc-mcp/` (`config.json`, `locales/`, `MOD_PROMPT.md`) and the activity log were preserved, and close the confirmation dialog last with `closeOverlay` so the removal task is not canceled before deletion completes.
+- **What it keeps**: Never delete `~/.config/hc-mcp/` or anything inside it (such as `config.json`, `spaces.json`, `locales/` and `MOD_PROMPT.md`). The user can either rebuild the mod cleanly from `~/.config/hc-mcp/MOD_PROMPT.md` with their settings intact, or remove the hc-mcp binary and `~/.config/hc-mcp/` to uninstall completely.
 
 ## Do not
 
 - Do not act for the model: the mod never starts terminals, sends input, or runs commands on its behalf. It shows, removes finished terminals, edits settings and clears the log when the user asks.
 - Do not make, close or change spaces or tabs, except closing hc-mcp's own mod tabs or panes during the user-confirmed removal action under "Removing the mod". hc-mcp manages its spaces.
 - Do not change terminal labels.
-- Do not touch other mods, Herdr's shipped read-only layouts, or Herdr's generated files (`AGENTS.md`, `*.d.ts`, `frame/`), and write nothing in `~/.config/hc-mcp/` other than `config.json`. Only edit a personal layout (or clone a shipped layout with the user's approval) to place or remove the global launcher. Delete log files only with `clear-logs` as under "Danger Zone", and run no other hc-mcp command.
+- Do not touch other mods, Herdr's shipped read-only layouts, or Herdr's generated files (`AGENTS.md`, `*.d.ts`, `frame/`), and write nothing in `~/.config/hc-mcp/` other than `config.json`. Only edit a personal layout (or clone a shipped layout with the user's approval) to place or remove the global launcher. Run no hc-mcp command other than `logs` and `clear-logs`, as under "Running hc-mcp", and run `clear-logs` only after the user confirms.
