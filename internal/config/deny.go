@@ -2,8 +2,12 @@ package config
 
 import (
 	"path"
+	"regexp"
 	"strings"
 )
+
+// shortName matches the short names that Windows gives long ones, such as HERDR-~1.
+var shortName = regexp.MustCompile(`~[0-9]`)
 
 // IsAbs reports whether p is an absolute path in the Windows or the POSIX form,
 // judged from p itself because the OS of a remote machine is not known.
@@ -28,6 +32,24 @@ func (p Policy) DeniedBy(file string) string {
 	}
 
 	return ""
+}
+
+// CoreDocs reports whether file is the one where a herdr-core keeps its documents, the activity log among them.
+// Windows opens one file through many spellings, and the OS of a remote machine is not known,
+// so all of those spellings count for every path.
+func CoreDocs(file string) bool {
+	parts := strings.Split(path.Clean(strings.ReplaceAll(file, `\`, "/")), "/")
+	if len(parts) < 3 {
+		return false
+	}
+
+	for i, part := range parts {
+		part, _, _ = strings.Cut(part, ":")
+		parts[i] = strings.TrimRight(part, ". ")
+	}
+
+	dir, name := parts[len(parts)-3], parts[len(parts)-1]
+	return strings.EqualFold(name, "docs.json") && (strings.EqualFold(dir, "herdr-core") || shortName.MatchString(dir))
 }
 
 // patternParts splits pattern for a path of the given form.

@@ -71,6 +71,10 @@ func (t *tools) openFile(ctx context.Context, in fileInput, action string, allow
 		return nil, n, fmt.Errorf("path %q is not absolute; pass a full path without ~", in.Path)
 	}
 
+	if config.CoreDocs(in.Path) {
+		return nil, n, fmt.Errorf("%w: herdr-core's documents are never reachable through file tools", errDenied)
+	}
+
 	if in.Machine == "" {
 		if err := t.guard.Check(ctx, in.Path); errors.Is(err, config.ErrProtected) {
 			return nil, n, fmt.Errorf("%w: %w", errDenied, err)
