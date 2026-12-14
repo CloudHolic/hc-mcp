@@ -45,6 +45,19 @@ func (t *tools) catalog() []toolDef {
 	}
 }
 
+// hints tells clients which tools are safe, since some ask the user before every other call.
+// A tool without hints counts as one that may destroy data, which is the protocol's default.
+func hints(name string) *mcp.ToolAnnotations {
+	switch name {
+	case "machines", "ls", "get", "read", "wait", "file_read":
+		return &mcp.ToolAnnotations{ReadOnlyHint: true}
+	case "panel", "update":
+		return &mcp.ToolAnnotations{DestructiveHint: new(false)}
+	default:
+		return nil
+	}
+}
+
 // onMachines lists a tool while the permissions of some reachable machine allow it.
 func onMachines(allow func(config.Permissions) bool) func(*config.Config) bool {
 	return func(c *config.Config) bool { return c.Allows(allow) }
@@ -81,7 +94,7 @@ func (t *tools) sync(cfg *config.Config) {
 		listed, ok := t.shown[d.name]
 		if cfg.Tools.Expose == "all" || d.allow == nil || d.allow(cfg) {
 			if desc := d.describe(cfg); !ok || desc != listed {
-				d.add(t.srv, &mcp.Tool{Name: t.prefix + d.name, Description: desc})
+				d.add(t.srv, &mcp.Tool{Name: t.prefix + d.name, Description: desc, Annotations: hints(d.name)})
 				t.shown[d.name] = desc
 			}
 			continue
