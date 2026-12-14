@@ -32,6 +32,8 @@ type machineEntry struct {
 	CwdRoots           []string           `json:"cwd_roots" jsonschema:"directories a working directory must be under"`
 	CwdRootsEmpty      string             `json:"cwd_roots_empty" jsonschema:"when cwd_roots is empty: allow any directory, or deny"`
 	ExecTimeoutSeconds int                `json:"exec_timeout_seconds" jsonschema:"time limit of exec in seconds"`
+	SettingsError      string             `json:"settings_error,omitempty" jsonschema:"why nothing is allowed on this machine: its settings cannot be read, or are invalid"`
+	SettingsInConfig   bool               `json:"settings_in_config,omitempty" jsonschema:"config.json on this computer still decides for this machine, not the settings the machine keeps; the user can move them in herdr-app"`
 }
 
 func (t *tools) machines(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, machinesResult, error) {
@@ -65,16 +67,15 @@ func (t *tools) machines(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}
 		visible = func(string) bool { return false }
 	}
 
-	if p := cfg.Policy(""); p.Allowed {
-		out.Machines = append(out.Machines, entry("", true, "local", p, visible("")))
-	}
-
 	states := make(map[string]string)
+	if cfg.Reaches("") {
+		states[""] = "local"
+	}
 	for _, name := range cfg.Machines.Allow {
 		states[name] = "not added"
 	}
 
-	if cfg.Machines.AllRemote || len(states) > 0 {
+	if cfg.Machines.AllRemote || len(cfg.Machines.Allow) > 0 {
 		known, err := t.hc.MachineList(ctx)
 		if err != nil {
 			return nil, machinesResult{}, err
@@ -87,17 +88,24 @@ func (t *tools) machines(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}
 		}
 	}
 
-	for _, name := range slices.Sorted(maps.Keys(states)) {
-		out.Machines = append(out.Machines, entry(name, false, states[name], cfg.Policy(name), visible(name)))
+	names := slices.Sorted(maps.Keys(states))
+	policies := resolveAll(ctx, cfg, names, t.settings.Fresh)
+	for _, name := range names {
+		e := entry(name, states[name], visible(name), policies[name])
+		_, e.SettingsInConfig = cfg.Override(name)
+		out.Machines = append(out.Machines, e)
 	}
+
+	// What was just read may allow a tool that is not listed yet.
+	t.sync(cfg)
 
 	return nil, out, nil
 }
 
-func entry(name string, local bool, state string, p config.Policy, visible bool) machineEntry {
-	return machineEntry{
+func entry(name, state string, visible bool, p resolved) machineEntry {
+	e := machineEntry{
 		Name:               name,
-		Local:              local,
+		Local:              name == "",
 		State:              state,
 		Visible:            visible,
 		Permissions:        p.Permissions,
@@ -106,6 +114,11 @@ func entry(name string, local bool, state string, p config.Policy, visible bool)
 		CwdRootsEmpty:      p.CwdRootsEmpty,
 		ExecTimeoutSeconds: p.ExecTimeoutSeconds,
 	}
+	if p.err != nil {
+		e.SettingsError = p.err.Error()
+	}
+
+	return e
 }
 
 // nonNil keeps a list that a file set to null from reaching the client as null,

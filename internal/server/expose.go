@@ -2,8 +2,12 @@ package server
 
 import (
 	"context"
+	"fmt"
+	"maps"
+	"os"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -13,15 +17,20 @@ import (
 // toolDef is one tool the server can list.
 type toolDef struct {
 	name string
-	// allow tells whether the configuration makes the tool usable; nil means always.
-	allow func(*config.Config) bool
+	// allow tells whether the configuration makes the tool usable, given what each machine allows; nil means always.
+	allow func(*config.Config, []config.Permissions) bool
 	// off follows the tool's name in the refusal of a call to it while it is not listed.
 	off      string
 	describe func(*config.Config) string
 	add      func(*mcp.Server, *mcp.Tool)
 }
 
-const noMachine = "is not allowed on any machine"
+const (
+	noMachine = "is not allowed on any machine"
+
+	// listTimeout limits how long unreachable machines can hold up the tool list.
+	listTimeout = 3 * time.Second
+)
 
 func (t *tools) catalog() []toolDef {
 	return []toolDef{
@@ -41,7 +50,7 @@ func (t *tools) catalog() []toolDef {
 		{"file_write", onMachines(func(p config.Permissions) bool { return p.FileWrite }), noMachine, fixed(fileWriteDescription), register(t.fileWrite)},
 		{"file_edit", onMachines(func(p config.Permissions) bool { return p.FileEdit }), noMachine, fixed(fileEditDescription), register(t.fileEdit)},
 		{"panel", onMachines(func(config.Permissions) bool { return true }), noMachine, fixed(panelDescription), register(t.panel)},
-		{"update", func(c *config.Config) bool { return c.Update.Tool }, "is turned off (update.tool)", fixed(updateDescription), register(t.selfUpdate)},
+		{"update", func(c *config.Config, _ []config.Permissions) bool { return c.Update.Tool }, "is turned off (update.tool)", fixed(updateDescription), register(t.selfUpdate)},
 	}
 }
 
@@ -59,8 +68,8 @@ func hints(name string) *mcp.ToolAnnotations {
 }
 
 // onMachines lists a tool while the permissions of some reachable machine allow it.
-func onMachines(allow func(config.Permissions) bool) func(*config.Config) bool {
-	return func(c *config.Config) bool { return c.Allows(allow) }
+func onMachines(allow func(config.Permissions) bool) func(*config.Config, []config.Permissions) bool {
+	return func(_ *config.Config, granted []config.Permissions) bool { return slices.ContainsFunc(granted, allow) }
 }
 
 func fixed(desc string) func(*config.Config) string {
@@ -83,16 +92,82 @@ func register[In, Out any](h mcp.ToolHandlerFor[In, Out]) func(*mcp.Server, *mcp
 	return func(s *mcp.Server, tool *mcp.Tool) { mcp.AddTool(s, tool, h) }
 }
 
+// readSettings reads the settings of every machine cfg allows, so that sync goes by them.
+// sync takes a machine that fails here for one without settings; a call to it is refused all the same.
+func (t *tools) readSettings(ctx context.Context, cfg *config.Config) {
+	if cfg.Tools.Expose == "all" {
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, listTimeout)
+	defer cancel()
+
+	names := slices.Clone(cfg.Machines.Allow)
+	if cfg.Machines.Local {
+		names = append(names, "")
+	}
+	if cfg.Machines.AllRemote {
+		known, err := t.hc.MachineList(ctx)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "hc-mcp: tool list: %v\n", err)
+		}
+
+		for _, m := range known {
+			names = append(names, m.Name)
+		}
+	}
+
+	for _, r := range resolveAll(ctx, cfg, names, t.settings.Get) {
+		if r.err != nil {
+			fmt.Fprintf(os.Stderr, "hc-mcp: tool list: %v\n", r.err)
+		}
+	}
+}
+
+// granted returns what each machine cfg allows permits, as far as known. It reads nothing.
+func (t *tools) granted(cfg *config.Config) []config.Permissions {
+	known := t.settings.Known()
+
+	names := slices.Clone(cfg.Machines.Allow)
+	if cfg.Machines.Local {
+		names = append(names, "")
+	}
+
+	var out []config.Permissions
+	if cfg.Machines.AllRemote {
+		out = append(out, cfg.Defaults.Permissions)
+		names = slices.AppendSeq(names, maps.Keys(cfg.PerMachine))
+		for m := range known {
+			if m != "" {
+				names = append(names, m)
+			}
+		}
+	}
+
+	for _, m := range names {
+		o, ok := cfg.Override(m)
+		if !ok {
+			o = known[m]
+		}
+
+		out = append(out, cfg.Policy(o).Permissions)
+	}
+
+	return out
+}
+
 // sync lists the tools cfg allows. A listed tool is registered again only when its description changed,
 // since every registration tells clients that the list changed.
 func (t *tools) sync(cfg *config.Config) {
+	granted := t.granted(cfg)
+
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
 	var gone []string
 	for _, d := range t.defs {
 		listed, ok := t.shown[d.name]
-		if cfg.Tools.Expose == "all" || d.allow == nil || d.allow(cfg) {
+		if cfg.Tools.Expose == "all" || d.allow == nil || d.allow(cfg, granted) {
 			if desc := d.describe(cfg); !ok || desc != listed {
 				d.add(t.srv, &mcp.Tool{Name: t.prefix + d.name, Description: desc, Annotations: hints(d.name)})
 				t.shown[d.name] = desc
@@ -119,12 +194,25 @@ func (t *tools) refresh(next mcp.MethodHandler) mcp.MethodHandler {
 			return next(ctx, method, req)
 		}
 
-		if cfg, _ := t.store.Current(); cfg != nil {
+		cfg, _ := t.store.Current()
+		if cfg != nil {
+			if method == "tools/list" {
+				t.readSettings(ctx, cfg)
+			}
+
 			t.sync(cfg)
 		}
 
 		if call, ok := req.(*mcp.CallToolRequest); ok {
-			if reason, hidden := t.hidden(call.Params.Name); hidden {
+			reason, hidden := t.hidden(call.Params.Name)
+			if hidden && cfg != nil {
+				// A machine may have allowed the tool since its settings were last read.
+				t.readSettings(ctx, cfg)
+				t.sync(cfg)
+				reason, hidden = t.hidden(call.Params.Name)
+			}
+
+			if hidden {
 				res := &mcp.CallToolResult{}
 				res.SetError(denied("%s", reason))
 

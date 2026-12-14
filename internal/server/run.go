@@ -56,7 +56,7 @@ func (t *tools) run(ctx context.Context, _ *mcp.CallToolRequest, in runInput) (*
 		return nil, runResult{}, err
 	}
 
-	p, err := machinePolicy(cfg, in.Machine)
+	p, err := t.policy(ctx, cfg, in.Machine)
 	if err != nil {
 		return nil, runResult{}, err
 	}

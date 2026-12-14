@@ -175,7 +175,7 @@ Out of the box, hc-mcp reaches no machine, so the model sees only the `machines`
 
 Keys you leave out keep their defaults. With the defaults, the model can start, read, wait for, send input to and remove its own terminals on `my-server`, and read files there, except paths matching `deny_paths`. It cannot touch your own terminals, run hidden commands with `exec`, or write files.
 
-To let the model work on this computer too, add `"local": true` to `machines`. A shell on this computer can edit hc-mcp's own settings, so consider turning off `run` there with `local_machine` (see [Threat model](#threat-model)).
+To let the model work on this computer too, add `"local": true` to `machines`. A shell on this computer can edit hc-mcp's own settings, so consider turning off `run` there with [settings of its own](#settings-of-one-machine) (see [Threat model](#threat-model)).
 
 Then ask the model to call `machines`. If your client does not react to tool list changes, restart it first (see [Configuration](#configuration)).
 
@@ -187,10 +187,11 @@ Rather than editing the file by hand, you can build the monitor mod and change s
 
 - shows, in the first tab of each machine's hc-mcp space, the terminals the model started and that machine's activity log, including calls made from your other devices;
 - adds a launcher to the sidebar and a command palette entry (`hc-mcp: Settings & Activity`) that open a global view with the activity log of every machine and every setting. The launcher counts new `denied` and `error` entries until you look at them;
-- warns about risky settings, marks the values that differ from their defaults, and sets any of them back to the default, or a machine's override back to the global value;
+- warns about risky settings, marks the values that differ from their defaults, and sets any of them back to the default, or a machine's own value back to the global one;
+- edits the settings each machine keeps for itself, and moves the ones still in `config.json` to their machine;
 - shows its text in any language under `~/.config/hc-mcp/locales/`. English and Korean ship with hc-mcp; add a `<lang>.json` there to add a language without rebuilding the mod;
 - removes single activity log entries or all of one machine's;
-- keeps clearing the whole activity log, resetting the settings (the mod's own `monitor` settings are kept) and removing the mod in a Danger Zone at the end of Settings;
+- keeps clearing the whole activity log, resetting `config.json` (the mod's own `monitor` settings and what each machine keeps for itself stay) and removing the mod in a Danger Zone at the end of Settings;
 - can remove itself from herdr-app (Danger Zone, or command palette: `hc-mcp: Remove mod`), keeping `~/.config/hc-mcp/`.
 
 The prompt fixes what the mod shows and does, not its exact layout, so your mod may look different from the screenshot.
@@ -274,16 +275,28 @@ The settings file is JSON. hc-mcp only reads it; you and the monitor mod write i
 | `log` | The activity log; see [Activity log](#activity-log). |
 | `update` | `check`: look for a newer release once a day. `tool`: let the model update hc-mcp. |
 | `machines` | Which machines are reachable. `local` is this computer. A remote machine is reachable when `all_remote` is true or its name is in `allow`. |
-| `defaults` | Permissions and limits on every reachable machine. `cwd_roots` limits where `run` and `exec` may start; an empty list means anywhere when `cwd_roots_empty` is `"allow"` and nowhere when it is `"deny"`. |
-| `per_machine.<name>`, `local_machine` | Override `defaults` for one remote machine, or for this computer. They take `permissions`, `deny_paths`, `cwd_roots`, `cwd_roots_empty` and `exec_timeout_seconds`. They do not make a machine reachable. |
+| `defaults` | Permissions and limits on every reachable machine, unless the machine has [settings of its own](#settings-of-one-machine). `cwd_roots` limits where `run` and `exec` may start; an empty list means anywhere when `cwd_roots_empty` is `"allow"` and nowhere when it is `"deny"`. |
+| `per_machine.<name>`, `local_machine` | Where hc-mcp 0.1.0 kept the settings of one remote machine, or of this computer. Values here still work, and win over the [settings the machine keeps](#settings-of-one-machine). |
 | `monitor` | Belongs to the monitor mod. hc-mcp ignores its contents. |
 
-Override rules:
+### Settings of one machine
 
-- Each permission switch is decided on its own: a switch set in the override wins, one left out comes from `defaults`.
-- A list set in the override replaces the global list. `"deny_paths": []` for a machine removes every protected pattern there.
+What should differ from `defaults` on one machine is kept on that machine, in the document `hc-mcp-settings` of its herdr-core. Every device that reaches the machine through hc-mcp follows it. This computer keeps its own settings the same way. Change it in the monitor mod, or with:
 
-`deny_paths` patterns are split on `/`. `*`, `?` and `[...]` match within one element, `**` matches any number of elements, and a pattern that does not start with `/` matches at any depth. Case is ignored on every machine, and so are the trailing dots, trailing spaces and `::$DATA` suffixes that Windows drops when it opens a file. The full validation rules are in the contract section of [`MOD_PROMPT.md`](MOD_PROMPT.md). A key hc-mcp does not know makes the file invalid.
+```sh
+hc-mcp settings --machine=my-server  # {"version":0,"settings":null}; --machine= is this computer
+hc-mcp settings --machine=my-server --set='{"permissions":{"exec":true}}' --version=0
+hc-mcp settings --machine=my-server --set=null --version=1  # follow defaults again
+```
+
+`--set` replaces all of the machine's settings, so include the ones to keep. `--version` is the version you last read; if someone changed the settings since, nothing is written. Windows PowerShell 5.1 and `cmd.exe` need each `"` inside the JSON written as `\"`.
+
+The settings take `permissions`, `deny_paths`, `cwd_roots`, `cwd_roots_empty` and `exec_timeout_seconds`, in the same form as `defaults`. They do not make a machine reachable; that stays in each device's `config.json`.
+
+- Each permission switch is decided on its own: a switch the machine sets wins, one left out comes from `defaults`. As `defaults` belongs to each device, what a machine leaves out may differ between devices.
+- A list the machine sets replaces the global list. `"deny_paths": []` for a machine removes every protected pattern there.
+
+`deny_paths` patterns are split on `/`. `*`, `?` and `[...]` match within one element, `**` matches any number of elements, and a pattern that does not start with `/` matches at any depth. Case is ignored on every machine, and so are the trailing dots, trailing spaces and `::$DATA` suffixes that Windows drops when it opens a file. The full validation rules are in the contract section of [`MOD_PROMPT.md`](MOD_PROMPT.md). A key hc-mcp does not know makes the file, or the machine's settings, invalid.
 
 ### When changes apply
 
@@ -293,6 +306,13 @@ hc-mcp checks the file before each request, so a saved change applies to the nex
 - Turning something **off** takes effect at once in every client, because every call is checked when it is made.
 - Turning something **on** adds tools and sends `notifications/tools/list_changed`. Clients that ignore that notice see the new tools only after they restart hc-mcp.
 - If the file is invalid when hc-mcp starts, hc-mcp exits with the error.
+
+The settings a machine keeps are read again when they are older than 30 seconds:
+
+- A change made on this computer applies to the next call. A change made on another device can take up to 30 seconds, even when it turns something off.
+- While a machine's settings cannot be read or are invalid, hc-mcp refuses the calls that need them instead of falling back to `defaults`. `machines` shows the reason.
+- While `config.json` still has values for a machine under `per_machine` or `local_machine`, only those apply and what the machine keeps is ignored. `machines` marks such a machine with `settings_in_config`. The monitor mod can move them.
+- hc-mcp 0.1.0 ignores what a machine keeps and uses its own `config.json`, so update hc-mcp on every device.
 
 ## herdr-app spaces
 
@@ -353,6 +373,7 @@ When herdr-app on Windows runs in WSL mode (`"wsl": "<distro>"` in herdr-app's `
 - At startup it reads herdr-app's `settings.json` and runs `hc` inside the distribution through `wsl.exe`. It finds `hc` from `--hc`, the `core` in `settings.json`, the distribution's `PATH`, or common install folders such as `~/.local/bin`.
 - Paths on this computer are Linux paths, such as `/home/me/project` or `/mnt/c/Users/me`.
 - After switching herdr-app into or out of WSL mode, restart the clients so that hc-mcp starts again.
+- Windows and the distribution each have a herdr-core of their own, so this computer's own settings and activity log are separate in each mode. What you turned off for this computer in one mode is not turned off in the other.
 
 ## Threat model
 
@@ -361,7 +382,7 @@ hc-mcp is a **guardrail and a visibility tool for a cooperative model, not a sec
 What hc-mcp guarantees regardless of settings:
 
 - The file tools always refuse hc-mcp's own configuration directory (`~/.config/hc-mcp/`), the file given with `--config`, and the running hc-mcp executable. The check compares file identity, not only path strings, so short names, case changes and links are caught too.
-- On every machine, the file tools refuse the `docs.json` in which herdr-core keeps its documents, the activity log among them. They also refuse a path with an element that looks like a Windows short name (`SSH~1`), because it hides the real name from `deny_paths`. This applies to files that are really named that way too.
+- On every machine, the file tools refuse the `docs.json` in which herdr-core keeps its documents, among them the activity log and the machine's own settings. They also refuse a path with an element that looks like a Windows short name (`SSH~1`), because it hides the real name from `deny_paths`. This applies to files that are really named that way too.
 - Commands always run as shell lines in the target machine's shell, never as herdr-core templates.
 - Terminals hc-mcp starts never become children of the client's own terminal and never send it notifications.
 - The model cannot set terminal labels.
@@ -372,6 +393,7 @@ What it cannot stop:
 - **Label forgery.** "Own" terminals are those whose `owner` label matches the configured `owner`. Anything that can run `hc` can set that label.
 - **Shell escapes.** On a machine where `run` or `exec` is allowed, the model has a shell with that user's full rights. From there it can use `hc` to reach other terminals and machines, relabel terminals, or `cd` outside `cwd_roots`.
 - **Editing the settings.** If `run` or `exec` is allowed on this computer, a shell can edit `config.json`, so the settings no longer protect themselves.
+- **Editing a machine's own settings.** On a machine where `run` or `exec` is allowed, a shell can change the settings that machine keeps. That affects only this machine, for every device. It cannot make other machines reachable.
 - **Other tools.** The client's own shell tools and plain SSH are outside hc-mcp.
 - **Other ways to a file in `deny_paths`.** Links are not followed, and a pattern that names a drive, such as `C:/secret/**`, does not cover the same folder reached through a network share (`\\host\C$\secret`).
 - **Launchers.** Only the real executable is protected, not a wrapper that starts it, such as a Scoop shim or an npm launcher script.
@@ -380,16 +402,17 @@ hc-mcp also tells the model these rules through the MCP `instructions` and tool 
 
 ## Files
 
-Everything hc-mcp keeps is in `~/.config/hc-mcp/` (on Windows, `%USERPROFILE%\.config\hc-mcp\`), which hc-mcp creates at startup:
+The activity log and the settings of each machine are in herdr-core. Everything else hc-mcp keeps is in `~/.config/hc-mcp/` (on Windows, `%USERPROFILE%\.config\hc-mcp\`), which hc-mcp creates at startup:
 
 | File | Written by | Contents |
 |---|---|---|
-| `config.json` | you and the monitor mod | The settings. |
+| `config.json` | you and the monitor mod | The settings, except those each machine keeps. |
 | `logs/` | hc-mcp 0.1.0 | Log files of that version. Later versions do not use them; `hc-mcp clear-logs` deletes them. |
 | `spaces.json` | hc-mcp | The hc-mcp space and mod tab of each machine. |
 | `locales/` | hc-mcp, at every start | The monitor mod's translations. Bundled files are updated; files you added are kept. |
 | `MOD_PROMPT.md` | hc-mcp, at every start | The prompt for the monitor mod. |
-| `executable` | hc-mcp, at every start | The path of the running executable, which the monitor mod uses to read and clear the activity log. |
+| `executable` | hc-mcp, at every start | The path of the running executable, which the monitor mod uses to run hc-mcp. |
+| `settings-changed` | `hc-mcp settings` | When a machine's settings were last changed from this computer, so that running servers read them again. |
 | `update.json` | hc-mcp | When hc-mcp last looked for a release, and what it found. |
 | `hc-mcp` (`hc-mcp.exe`) | the install script | The executable, when installed with the install script. |
 

@@ -38,6 +38,8 @@ func main() {
 		err = runLogs(os.Args[2:])
 	case "clear-logs":
 		err = runClearLogs(os.Args[2:])
+	case "settings":
+		err = runSettings(os.Args[2:])
 	default:
 		err = run()
 	}

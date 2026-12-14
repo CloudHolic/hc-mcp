@@ -4,7 +4,6 @@ import "slices"
 
 // Policy is what applies to one machine once its override has been laid over the global layer.
 type Policy struct {
-	Allowed            bool
 	Permissions        Permissions
 	DenyPaths          []string
 	CwdRoots           []string
@@ -12,18 +11,35 @@ type Policy struct {
 	ExecTimeoutSeconds int
 }
 
-// Policy resolves the settings for machine.
-// The empty name is the local machine. Returned lists are copies.
-func (c *Config) Policy(machine string) Policy {
-	o, allowed := c.LocalMachine, c.Machines.Local
+// Reaches reports whether the server may reach machine. The empty name is the local machine.
+func (c *Config) Reaches(machine string) bool {
+	if machine == "" {
+		return c.Machines.Local
+	}
+
+	return c.Machines.AllRemote || slices.Contains(c.Machines.Allow, machine)
+}
+
+// Override returns what the file itself holds for machine, and whether that is anything at all.
+// A machine keeps its own settings, but values still in the file win over them.
+func (c *Config) Override(machine string) (MachineOverride, bool) {
+	o := c.LocalMachine
 	if machine != "" {
 		o = c.PerMachine[machine]
-		allowed = c.Machines.AllRemote || slices.Contains(c.Machines.Allow, machine)
 	}
+
+	if o.Permissions.empty() {
+		o.Permissions = nil
+	}
+
+	return o, o != MachineOverride{}
+}
+
+// Policy lays o over the global layer. Returned lists are copies.
+func (c *Config) Policy(o MachineOverride) Policy {
 	d := c.Defaults
 
 	return Policy{
-		Allowed:            allowed,
 		Permissions:        d.Permissions.with(o.Permissions),
 		DenyPaths:          slices.Clone(pick(o.DenyPaths, d.DenyPaths)),
 		CwdRoots:           slices.Clone(pick(o.CwdRoots, d.CwdRoots)),
@@ -32,33 +48,21 @@ func (c *Config) Policy(machine string) Policy {
 	}
 }
 
-// Allows reports whether allow holds on at least one machine the server may reach.
-func (c *Config) Allows(allow func(Permissions) bool) bool {
-	if c.Machines.Local && allow(c.Policy("").Permissions) {
+// empty reports whether o sets no switch, as after the last one in a group was taken out.
+func (o *PermissionsOverride) empty() bool {
+	if o == nil {
 		return true
 	}
 
-	if c.Machines.AllRemote {
-		if allow(c.Defaults.Permissions) {
-			return true
-		}
-
-		for m := range c.PerMachine {
-			if allow(c.Policy(m).Permissions) {
-				return true
-			}
-		}
-
-		return false
+	rest := *o
+	if rest.Own != nil && *rest.Own == (OwnPermsOverride{}) {
+		rest.Own = nil
+	}
+	if rest.Others != nil && *rest.Others == (OtherPermsOverride{}) {
+		rest.Others = nil
 	}
 
-	for _, m := range c.Machines.Allow {
-		if allow(c.Policy(m).Permissions) {
-			return true
-		}
-	}
-
-	return false
+	return rest == PermissionsOverride{}
 }
 
 func pick[T any](override *T, base T) T {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/CloudHolic/hc-mcp/internal/config"
@@ -51,13 +52,65 @@ func machineLabel(machine string) string {
 	return fmt.Sprintf("machine %q", machine)
 }
 
-func machinePolicy(cfg *config.Config, machine string) (config.Policy, error) {
-	p := cfg.Policy(machine)
-	if !p.Allowed {
-		return p, denied("%s is not allowed", machineLabel(machine))
+// reach refuses a machine the configuration does not allow.
+func reach(cfg *config.Config, machine string) error {
+	if !cfg.Reaches(machine) {
+		return denied("%s is not allowed", machineLabel(machine))
 	}
 
-	return p, nil
+	return nil
+}
+
+// policy returns what applies to machine, once the configuration allows it.
+func (t *tools) policy(ctx context.Context, cfg *config.Config, machine string) (config.Policy, error) {
+	if err := reach(cfg, machine); err != nil {
+		return config.Policy{}, err
+	}
+
+	return resolve(ctx, cfg, machine, t.settings.Get)
+}
+
+// settingsReader is Cache.Get, or Cache.Fresh where an older answer will not do.
+type settingsReader func(ctx context.Context, machine string) (config.MachineOverride, error)
+
+// resolve lays the settings of machine over the global ones. If they cannot be used, nothing is allowed there,
+// because the global ones may allow more than the machine does.
+func resolve(ctx context.Context, cfg *config.Config, machine string, read settingsReader) (config.Policy, error) {
+	o, ok := cfg.Override(machine)
+	if !ok {
+		var err error
+		if o, err = read(ctx, machine); err != nil {
+			return config.Policy{}, fmt.Errorf("nothing is allowed on %s while its settings cannot be used: %w", machineLabel(machine), err)
+		}
+	}
+
+	return cfg.Policy(o), nil
+}
+
+type resolved struct {
+	config.Policy
+	err error
+}
+
+// resolveAll resolves the machines at once, since each may take a round trip.
+func resolveAll(ctx context.Context, cfg *config.Config, machines []string, read settingsReader) map[string]resolved {
+	out := make(map[string]resolved, len(machines))
+
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	for _, m := range machines {
+		wg.Go(func() {
+			p, err := resolve(ctx, cfg, m, read)
+
+			mu.Lock()
+			defer mu.Unlock()
+
+			out[m] = resolved{p, err}
+		})
+	}
+	wg.Wait()
+
+	return out
 }
 
 func owned(cfg *config.Config, term hc.Terminal) bool {
@@ -120,7 +173,7 @@ func (t *tools) open(ctx context.Context, ref string, a access) (*config.Config,
 	}
 
 	machine := hc.MachineOf(ref)
-	p, err := machinePolicy(cfg, machine)
+	p, err := t.policy(ctx, cfg, machine)
 	if err != nil {
 		return nil, n, hc.Terminal{}, err
 	}

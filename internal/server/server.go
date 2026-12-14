@@ -11,17 +11,19 @@ import (
 	"github.com/CloudHolic/hc-mcp/internal/activity"
 	"github.com/CloudHolic/hc-mcp/internal/config"
 	"github.com/CloudHolic/hc-mcp/internal/hc"
+	"github.com/CloudHolic/hc-mcp/internal/settings"
 	"github.com/CloudHolic/hc-mcp/internal/space"
 	"github.com/CloudHolic/hc-mcp/internal/update"
 )
 
 type tools struct {
-	store   *config.Store
-	guard   config.Guard
-	hc      *hc.Client
-	log     *activity.Log
-	spaces  *space.Manager
-	updates *update.Updater
+	store    *config.Store
+	settings *settings.Cache
+	guard    config.Guard
+	hc       *hc.Client
+	log      *activity.Log
+	spaces   *space.Manager
+	updates  *update.Updater
 
 	srv    *mcp.Server
 	prefix string
@@ -51,15 +53,16 @@ func New(store *config.Store, client *hc.Client, guard config.Guard, spaces *spa
 		}},
 	}, &mcp.ServerOptions{Instructions: instructions})
 	t := &tools{
-		store:   store,
-		guard:   guard,
-		hc:      client,
-		log:     activity.New(client),
-		spaces:  spaces,
-		updates: updates,
-		srv:     s,
-		prefix:  cfg.Tools.Prefix,
-		shown:   map[string]string{},
+		store:    store,
+		settings: settings.NewCache(client, guard.Dir),
+		guard:    guard,
+		hc:       client,
+		log:      activity.New(client),
+		spaces:   spaces,
+		updates:  updates,
+		srv:      s,
+		prefix:   cfg.Tools.Prefix,
+		shown:    map[string]string{},
 	}
 	t.defs = t.catalog()
 	t.sync(cfg)

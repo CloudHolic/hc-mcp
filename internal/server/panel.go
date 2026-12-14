@@ -20,7 +20,8 @@ func (t *tools) panel(ctx context.Context, _ *mcp.CallToolRequest, in panelInput
 		return nil, panelResult{}, err
 	}
 
-	if _, err := machinePolicy(cfg, in.Machine); err != nil {
+	// This is where the user repairs broken settings, so it must open without them.
+	if err := reach(cfg, in.Machine); err != nil {
 		return nil, panelResult{}, err
 	}
 

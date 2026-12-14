@@ -128,7 +128,24 @@
     "other_terminals_desc": "hc-mcp가 시작하지 않은 사용자 셸·에이전트 터미널입니다.",
     "files_and_exec": "파일 · exec",
     "overridden": "재정의됨",
-    "inherited": "기본값"
+    "inherited": "기본값",
+    "kept_note": "이 규칙은 {machine}에 저장됩니다. hc-mcp 0.2.0 이상으로 접근하는 모든 기기에 30초 안에 적용됩니다.",
+    "rules_unreadable": "{machine}의 규칙을 읽지 못했습니다: {error}. 읽을 수 있을 때까지 hc-mcp는 이 머신에 대한 호출을 거부합니다.",
+    "rules_invalid": "{machine}의 규칙이 잘못되어 hc-mcp가 이 머신에 대한 호출을 거부합니다: {error}",
+    "rules_clear": "이 머신의 규칙 모두 제거",
+    "rules_clear_body": "모든 기기에서 {machine}에 기본값이 적용됩니다. 지금 규칙보다 더 많은 것을 허용할 수 있습니다.",
+    "rules_save_failed": "{machine}의 규칙을 저장하지 못했습니다: {error}",
+    "legacy_note": "이 규칙은 아직 config.json에 있습니다. 이 컴퓨터에서만 적용되며, {machine}에 저장된 규칙은 무시됩니다.",
+    "move": "머신으로 옮기기",
+    "move_body": "이 규칙을 {machine}에 쓰고 config.json에서 제거합니다. 그 뒤에는 {machine}에 접근하는 모든 기기에 적용됩니다.",
+    "move_conflict": "{machine}에 이미 저장된 규칙이 있습니다. 유지할 쪽을 고르세요.",
+    "move_keep_config": "config.json의 규칙 유지",
+    "move_keep_machine": "머신에 저장된 규칙 유지",
+    "move_wsl": "이 컴퓨터의 규칙은 WSL 모드와 Windows 모드에 따로 저장됩니다. 지금 모드에만 적용됩니다.",
+    "move_unknown": "hc가 {machine}을(를) 알지 못해 규칙을 옮길 수 없습니다. config.json에서 제거할 수만 있습니다.",
+    "move_remove": "config.json에서 제거",
+    "move_half": "규칙을 {machine}에 썼지만 config.json에서 제거하지 못해 아직 config.json의 규칙이 적용됩니다: {error}",
+    "move_done": "이제 {machine}의 규칙은 그 머신에 저장됩니다."
   },
   "fields": {
     "owner": "owner",
@@ -190,7 +207,7 @@
   },
   "warnings": {
     "local_shell": "이 컴퓨터의 셸은 config.json을 수정할 수 있으므로 hc-mcp 설정이 스스로를 보호하지 못합니다.",
-    "shell_escape": "이 머신의 셸은 hc나 ssh를 통해 hc-mcp를 거치지 않고 다른 터미널·머신에 접근할 수 있습니다.",
+    "shell_escape": "이 머신의 셸은 hc나 ssh를 통해 hc-mcp를 거치지 않고 다른 터미널·머신에 접근하고, 이 머신에 저장된 규칙을 바꿀 수 있습니다.",
     "exec_hidden": "모델이 exec으로 실행하는 명령은 herdr-app에 표시되지 않습니다.",
     "others": "모델이 직접 시작하지 않은 터미널(사용자 셸·에이전트 포함)에 접근할 수 있습니다.",
     "deny_paths": "deny_paths에 기본 보호 패턴이 빠져 있습니다: {missing}.",
@@ -207,7 +224,7 @@
     "remove_launcher": "열려 있는 고정 플로팅 hc-mcp 런처 창",
     "remove_files": "mods/hc-mcp/ 아래의 mod 파일",
     "will_keep": "보존되는 항목",
-    "keep_config_dir": "~/.config/hc-mcp/ (config.json, spaces.json, locales/, MOD_PROMPT.md)와 활동 기록",
+    "keep_config_dir": "~/.config/hc-mcp/ (config.json, spaces.json, locales/, MOD_PROMPT.md), 활동 기록, 각 머신에 저장된 규칙",
     "keep_terminals": "실행 중인 모든 터미널, 에이전트 및 다른 space",
     "clear_monitor": "config.json에서 monitor 설정도 함께 제거",
     "clear_monitor_desc": "config.json의 monitor 키만 삭제하며 나머지 설정은 모두 유지합니다.",
@@ -216,7 +233,7 @@
     "removing": "제거 중...",
     "failed_title": "제거 실패",
     "toast_title": "hc-mcp mod가 제거되었습니다",
-    "toast_body": "herdr-app에서 hc-mcp를 제거했습니다. ~/.config/hc-mcp/ (config.json, locales/, MOD_PROMPT.md)와 활동 기록은 보존되었습니다."
+    "toast_body": "herdr-app에서 hc-mcp를 제거했습니다. ~/.config/hc-mcp/ (config.json, locales/, MOD_PROMPT.md), 활동 기록, 각 머신에 저장된 규칙은 보존되었습니다."
   },
   "danger_zone": {
     "title": "위험 구역",
@@ -234,6 +251,7 @@
     "reset_settings_desc": "hc-mcp의 모든 설정을 기본값으로 되돌립니다. monitor 아래의 mod 자체 설정은 유지됩니다.",
     "reset_settings_body": "config.json의 모든 설정이 기본값으로 돌아갑니다. 기본값에서는 어느 머신에도 접근할 수 없습니다 (machines.local은 false, machines.allow는 비어 있음). 실행 중인 hc-mcp에는 다음 호출부터 적용됩니다.",
     "reset_keeps_monitor": "유지: monitor (언어 등 mod 자체 설정)",
+    "reset_keeps_machines": "유지: 각 머신에 저장된 규칙. config.json에 남아 있는 머신별 규칙은 제거됩니다.",
     "reset_invalid": "config.json이 올바른 JSON이 아니어서 monitor를 유지할 수 없으며, 파일은 {}가 됩니다.",
     "reset_confirm": "설정 초기화",
     "resetting": "초기화하는 중...",

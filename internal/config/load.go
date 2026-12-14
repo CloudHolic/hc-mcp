@@ -27,18 +27,12 @@ var (
 )
 
 // Parse decodes a configuration file over Default and validates the result.
-// Unknown keys are errors so that a mistyped switch never silently keeps its
-// default.
+// Unknown keys are errors so that a mistyped switch never silently keeps its default.
 func Parse(data []byte) (*Config, error) {
 	c := Default()
 
-	dec := json.NewDecoder(bytes.NewReader(bytes.TrimPrefix(data, utf8BOM)))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(c); err != nil {
+	if err := decode(bytes.TrimPrefix(data, utf8BOM), c); err != nil {
 		return nil, err
-	}
-	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
-		return nil, errors.New("unexpected data after the top-level object")
 	}
 
 	c.DeviceName = strings.TrimSpace(c.DeviceName)
@@ -53,6 +47,34 @@ func Parse(data []byte) (*Config, error) {
 
 	c.loc = loc
 	return c, nil
+}
+
+// ParseOverride decodes and validates the settings that a machine keeps for itself.
+// null stands for none. Unknown keys are errors, as in Parse.
+func ParseOverride(data []byte) (MachineOverride, error) {
+	var o MachineOverride
+	if err := decode(data, &o); err != nil {
+		return MachineOverride{}, err
+	}
+
+	if err := validateOverride("settings", o); err != nil {
+		return MachineOverride{}, err
+	}
+
+	return o, nil
+}
+
+func decode(data []byte, v any) error {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		return err
+	}
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
+		return errors.New("unexpected data after the top-level object")
+	}
+
+	return nil
 }
 
 func validate(c *Config) error {

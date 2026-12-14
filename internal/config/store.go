@@ -11,7 +11,7 @@ import (
 	"sync"
 )
 
-// ErrInvalid marks a configuration file that failed to reload after startup.
+// ErrInvalid marks a configuration file that failed to reload after startup, or invalid settings on a machine.
 var ErrInvalid = errors.New("invalid config")
 
 // Store holds the configuration in effect and reloads it when the file is edited or replaced.

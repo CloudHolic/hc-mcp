@@ -128,7 +128,24 @@
     "other_terminals_desc": "Your own shells, agents, and terminals not started by hc-mcp.",
     "files_and_exec": "Files & exec",
     "overridden": "override",
-    "inherited": "default"
+    "inherited": "default",
+    "kept_note": "These rules are kept on {machine}. Every device that reaches it through hc-mcp 0.2.0 or later follows them, within 30 seconds.",
+    "rules_unreadable": "Could not read the rules of {machine}: {error}. Until they can be read, hc-mcp refuses calls to it.",
+    "rules_invalid": "The rules of {machine} are invalid, so hc-mcp refuses calls to it: {error}",
+    "rules_clear": "Remove all rules of this machine",
+    "rules_clear_body": "{machine} will follow the defaults on every device. They may allow more than its current rules.",
+    "rules_save_failed": "Could not save the rules of {machine}: {error}",
+    "legacy_note": "These rules are still in config.json. They apply only on this computer, and the rules {machine} keeps for itself are ignored.",
+    "move": "Move to the machine",
+    "move_body": "These rules will be written to {machine} and removed from config.json. They then apply on every device that reaches {machine}.",
+    "move_conflict": "{machine} already has rules of its own. Choose which to keep.",
+    "move_keep_config": "Keep the rules from config.json",
+    "move_keep_machine": "Keep the machine's own rules",
+    "move_wsl": "This computer keeps separate rules for WSL mode and for Windows mode. These will apply only in the current mode.",
+    "move_unknown": "hc does not know {machine}, so its rules cannot be moved. They can only be removed from config.json.",
+    "move_remove": "Remove from config.json",
+    "move_half": "The rules were written to {machine}, but could not be removed from config.json, so the ones in config.json still apply: {error}",
+    "move_done": "The rules of {machine} are now kept on the machine."
   },
   "fields": {
     "owner": "owner",
@@ -190,7 +207,7 @@
   },
   "warnings": {
     "local_shell": "A shell on this computer can edit config.json, so hc-mcp's settings no longer protect themselves.",
-    "shell_escape": "A shell here can reach other terminals and machines through hc or ssh without hc-mcp.",
+    "shell_escape": "A shell here can reach other terminals and machines through hc or ssh without hc-mcp, and change the rules this machine keeps.",
     "exec_hidden": "What the model runs with exec is not shown in herdr-app.",
     "others": "The model can touch terminals it did not start, including your own shells and agents.",
     "deny_paths": "deny_paths is missing default protection: {missing}.",
@@ -207,7 +224,7 @@
     "remove_launcher": "Persistent floating hc-mcp launcher window, if open",
     "remove_files": "Mod files under mods/hc-mcp/",
     "will_keep": "Will be kept",
-    "keep_config_dir": "~/.config/hc-mcp/ (config.json, spaces.json, locales/, and MOD_PROMPT.md) and the activity log",
+    "keep_config_dir": "~/.config/hc-mcp/ (config.json, spaces.json, locales/, and MOD_PROMPT.md), the activity log, and the rules each machine keeps",
     "keep_terminals": "All running terminals, agents, and your other spaces",
     "clear_monitor": "Also clear monitor from config.json",
     "clear_monitor_desc": "Removes only the monitor key in config.json; every other setting stays intact.",
@@ -216,7 +233,7 @@
     "removing": "Removing...",
     "failed_title": "Removal failed",
     "toast_title": "hc-mcp mod removed",
-    "toast_body": "Removed hc-mcp from herdr-app. Preserved ~/.config/hc-mcp/ (config.json, locales/, MOD_PROMPT.md) and the activity log."
+    "toast_body": "Removed hc-mcp from herdr-app. Preserved ~/.config/hc-mcp/ (config.json, locales/, MOD_PROMPT.md), the activity log, and the rules each machine keeps."
   },
   "danger_zone": {
     "title": "Danger Zone",
@@ -234,6 +251,7 @@
     "reset_settings_desc": "Return every hc-mcp setting to its default. The mod's own settings under monitor are kept.",
     "reset_settings_body": "Every setting in config.json returns to its default. The defaults reach no machine at all (machines.local is false and machines.allow is empty). A running hc-mcp applies this from its next call.",
     "reset_keeps_monitor": "Kept: monitor (the mod's own settings, such as the language).",
+    "reset_keeps_machines": "Kept: the rules each machine keeps for itself. Rules of a machine that are still in config.json are removed.",
     "reset_invalid": "config.json is not valid JSON, so monitor cannot be kept and the file becomes {}.",
     "reset_confirm": "Reset settings",
     "resetting": "Resetting...",

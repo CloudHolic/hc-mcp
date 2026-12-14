@@ -73,7 +73,7 @@ func (t *tools) logCalls(next mcp.MethodHandler) mcp.MethodHandler {
 // logCore names the machine whose core keeps the record of a call about machine, or is empty for this core.
 // A machine the configuration does not allow is never contacted, not even for the record.
 func logCore(current *config.Config, machine *string) string {
-	if current == nil || machine == nil || !current.Policy(*machine).Allowed {
+	if current == nil || machine == nil || !current.Reaches(*machine) {
 		return ""
 	}
 

@@ -14,7 +14,7 @@ You are building a herdr-app mod for hc-mcp. hc-mcp is an MCP server that gives 
 2. Put the mod in `~/.config/herdr-app/mods/hc-mcp/`. hc-mcp opens it by that folder name, so do not pick another one. Set `mod.json` `"place": "none"`: the mod appears where hc-mcp opens it, in the global launcher slot you set up, and in the global overlay (see "Where the mod appears").
 3. `herdr-app check` runs `init()` for real. While `checking()` is true, do not write files or run `exec` or `hc`.
 4. You are not done until `herdr-app check ~/.config/herdr-app/mods/hc-mcp` passes and the mod works in the running app. The check renders once with no live data, so also look at the mod in the app (`herdr-app shot` captures the window) to confirm what this prompt asks you to confirm there. If `spaces.json` (below) records a space for this computer whose tab is open, look at the mod there. Otherwise open a copy for testing with `herdr-app do tab.new '{"mod":"hc-mcp","props":{"machine":""}}'` and close that tab when you are done. Look at the global view with `herdr-app do mod.open '{"name":"hc-mcp"}'`, and close it with `herdr-app do overlay.close '{}'`. Also confirm that the always-visible global launcher appears cleanly in the window (including when the sidebar is collapsed, if placed in the sidebar) and opens the global view. Do not create, close or change hc-mcp's spaces yourself.
-5. The log and the settings you test with are the user's real ones, and entries about a remote machine disappear on every device that reaches it. To test clearing a machine's log, clearing the whole log, resetting the settings or removing the mod, open the confirmation dialog, check it and cancel it. To test deleting one entry, ask the user which entry may go. Put back any setting you change for a test.
+5. The log and the settings you test with are the user's real ones, and entries about a remote machine disappear on every device that reaches it. To test clearing a machine's log, clearing the whole log, resetting the settings or removing the mod, open the confirmation dialog, check it and cancel it. To test deleting one entry, ask the user which entry may go. Put back any setting you change for a test. What a machine keeps for itself applies to every device that reaches it, so test writing it on this computer only, and leave moving settings out of `config.json` to the user.
 
 ### New mod or update
 
@@ -42,10 +42,11 @@ All in `~/.config/hc-mcp/` (on Windows, `%USERPROFILE%\.config\hc-mcp\`):
 - `config.json`: the settings. hc-mcp only reads it; people and this mod write it. It may not exist, in which case every default below applies.
 - `spaces.json`: the spaces hc-mcp made, described under "Spaces". hc-mcp writes it; the mod only reads it.
 - `locales/`: JSON translation catalogs for the mod's UI, described under "Localization". hc-mcp writes the bundled ones (`en.json`, `ko.json`, etc.) on every start and preserves any extra `*.json` files added by the user. The mod only reads this folder.
+- `settings-changed`: hc-mcp rewrites it each time `hc-mcp settings --set` changes a machine's own settings from this computer. When its content changes, read the settings of the machines you show again. The mod never writes it.
 - `executable`: the absolute path of the hc-mcp executable, with no trailing newline. hc-mcp writes it every time its server starts. The mod only reads it, to run hc-mcp (see "Running hc-mcp").
 - `update.json` and `MOD_PROMPT.md`: hc-mcp's own files. Leave them alone.
 
-The activity log is not in this folder. Read it as described under "Running hc-mcp". Anything else in the folder comes from another version of hc-mcp or from the user: leave it alone.
+The activity log and the settings that each machine keeps for itself are not in this folder. Read them as described under "Running hc-mcp". Anything else in the folder comes from another version of hc-mcp or from the user: leave it alone.
 
 On Windows when Herdr runs in WSL mode (`settings()?.wsl` is set), hc-mcp still runs on Windows and keeps these files in Windows `%USERPROFILE%\.config\hc-mcp\`, while `home()` returns the WSL Linux home and `appHome()` stays on Windows (`%USERPROFILE%\.config\herdr-app` by default). In WSL mode, locate the Windows hc-mcp folder (for example, the sibling `hc-mcp` directory next to `appHome()` when `appHome()` is under `.config`) instead of `home()`, and confirm in the running app that reading and writing that folder work under WSL. Watching it does not; see "Staying current".
 
@@ -53,7 +54,7 @@ hc-mcp checks `config.json` again before each tool call, so a saved change appli
 
 ### Settings file
 
-JSON, UTF-8. This is every key, with its default:
+`config.json` holds everything except what each machine keeps for itself, which is described under "Machine settings". JSON, UTF-8. This is every key, with its default:
 
 ```json
 {
@@ -106,20 +107,15 @@ What the keys mean:
 - `wait.default_seconds`, `read.default_lines`, `file_read.default_lines`: default limits of those tools.
 - `log`: the activity log. `doc` is the name of the document, in the herdr-core of each machine, that holds the log; devices share a machine's log only when they use the same name. `size` is how many of the most recent entries each document keeps; `summary_chars` is the length limit of `args_summary` and `detail`; `on_failure` either runs a call whose log entry could not be written on its machine and warns (`"warn"`), or refuses it (`"deny"`).
 - `update.check`: hc-mcp asks GitHub for a newer release once a day. `update.tool`: the model may update hc-mcp itself.
-- `machines`: which machines the model can reach. `local` is this computer. A remote machine is reachable when `all_remote` is true or its name is in `allow`. Remote machine names are the ones `hc machine ls` shows. An entry in `per_machine` does not make a machine reachable.
-- `defaults`: what applies on every reachable machine unless overridden:
+- `machines`: which machines the model can reach. `local` is this computer. A remote machine is reachable when `all_remote` is true or its name is in `allow`. Remote machine names are the ones `hc machine ls` shows.
+- `defaults`: what applies on every reachable machine unless the machine's own settings say otherwise:
   - `permissions.own` covers terminals with this `owner` label: start (`run`), read, wait for, list, send input to, and kill or remove them.
   - `permissions.others` covers every other terminal, such as the user's own shells and agents.
   - `exec` runs a command that is not shown in herdr-app. `file_read`, `file_write` and `file_edit` act on files.
   - `deny_paths`: path patterns the file tools refuse. Elements are separated by `/`. `*`, `?` and `[...]` match within one element, and `**` matches any number of elements. A pattern that does not start with `/` matches at any depth, so `*.pem` matches every `.pem` file. Case is ignored.
   - `cwd_roots`: the folders where `run` and `exec` may start. An empty list means anywhere when `cwd_roots_empty` is `"allow"`, and nowhere when it is `"deny"`.
   - `exec_timeout_seconds`: the time limit of `exec`.
-- `per_machine.<name>` overrides `defaults` for one remote machine, and `local_machine` does the same for this computer. Both take any of `permissions`, `deny_paths`, `cwd_roots`, `cwd_roots_empty` and `exec_timeout_seconds`.
-
-These rules decide what applies on a machine:
-
-- Each permission switch is decided separately. A switch set in the override wins, and a switch that is not set comes from `defaults`. For example, `"permissions": { "others": { "read": true } }` changes only that one switch.
-- A list set in the override replaces the global list as a whole, and an empty list stays empty. That means writing `"deny_paths": []` for a machine removes every protected pattern there.
+- `per_machine` and `local_machine`: settings of one machine that were never moved to it; see "What earlier versions left". Never add anything to them.
 
 hc-mcp refuses a file that breaks any of these rules:
 
@@ -140,11 +136,32 @@ hc-mcp refuses a file that breaks any of these rules:
   - `doc` is 1 to 32 characters from `a-z 0-9 . _ -`, starts with a letter or digit, and is not shaped like a terminal id: `t`, then a digit from 1 to 9, then only letters and digits (`t7`, `t2m`).
   - `size` and `summary_chars` are at least 1.
   - `on_failure` is `"warn"` or `"deny"`.
-- `machines.allow`: names that are not empty, each listed once. `per_machine` keys are not empty either.
+- `machines.allow`: names that are not empty, each listed once.
 - `cwd_roots`: absolute paths only, either `/…` or `C:\…`, `C:/…` or `\\…`.
 - `deny_paths`: no `\`, no empty elements (`a//b` and a trailing `/` are not allowed; a leading `/` is), and each element a valid pattern of Go's `path.Match`: `*`, `?`, and classes such as `[abc]`, `[a-z]` and `[^a-z]`, where a class must be closed and must not be empty, and a range must not run backward.
 - `cwd_roots_empty`: `"allow"` or `"deny"`. `exec_timeout_seconds`: 1 to 600.
 - Numbers are whole numbers.
+
+### Machine settings
+
+What should differ from `defaults` on one machine is kept by that machine itself, in its herdr-core. Every device that reaches the machine through hc-mcp follows the same settings, and this computer keeps its own the same way. The mod reads and writes them with `hc-mcp settings` (see "Running hc-mcp"), never in `config.json`.
+
+The value is an object with any of `permissions`, `deny_paths`, `cwd_roots`, `cwd_roots_empty` and `exec_timeout_seconds`, in the same form as in `defaults` and under the same rules:
+
+```json
+{"permissions": {"own": {"kill": false}, "exec": true}, "deny_paths": ["*.pem", "**/secrets/**"]}
+```
+
+These rules decide what applies on a machine:
+
+- Each permission switch is decided separately. A switch the machine sets wins, and a switch it does not set comes from `defaults`. For example, `"permissions": { "others": { "read": true } }` changes only that one switch.
+- A list the machine sets replaces the global list as a whole, and an empty list stays empty. That means writing `"deny_paths": []` for a machine removes every protected pattern there.
+- `null` or `{}` means that the machine sets nothing, and `defaults` applies.
+- `defaults` belongs to each device, so what a machine leaves out may differ between devices.
+- These settings never make a machine reachable. Only `machines` in each device's `config.json` does.
+- While a machine's settings cannot be read, or are invalid (any other key makes them so), hc-mcp refuses every call that needs them. It does not fall back to `defaults`.
+- A change made from this computer applies to the next call. Other devices follow it within 30 seconds.
+- In WSL mode, this computer's herdr-core is the one inside the distribution. Windows has another one, so this computer has separate settings in each mode.
 
 ### Terminals
 
@@ -173,20 +190,22 @@ hc-mcp makes one space per machine, named `space_name`, whose first tab holds th
 
 ### Running hc-mcp
 
-A mod cannot read herdr-core documents, so it runs hc-mcp to read and clear the activity log. Read `executable` and run `exec(<that path>, [<arguments>])`:
+A mod cannot read herdr-core documents, so it runs hc-mcp to read and clear the activity log, and to read and write what each machine keeps for itself. Read `executable` and run `exec(<that path>, [<arguments>])`:
 
 - `logs [--machine=<name>] [--limit=<n>]` prints the log as one JSON object, described under "Activity log". Without `--machine` it covers this computer and every allowed machine; without `--limit` it prints 200 entries.
 - `clear-logs --id=<id> [--machine=<name>]` removes one entry. Pass the entry's `machine`, and leave `--machine` out when that is `null`.
 - `clear-logs --machine=<name>` removes every entry about one machine.
 - `clear-logs --all` removes everything `logs` can show, plus the log files that an earlier version may have left. Do not run `clear-logs` without any option.
+- `settings --machine=<name>` prints `{"version":3,"settings":{…}}`, the settings that machine keeps. `settings` is `null` when it keeps none. When they are invalid, the object also has `error` with the reason, and the exit code is still 0. `--machine` is required. It works for a machine the settings do not allow, so its rules can be set before it is allowed.
+- `settings --machine=<name> --set=<JSON> --version=<n>` replaces all of that machine's settings and prints `{"version":4}`. Pass the JSON as it is, without quotes around it, and as `<n>` the version you read. `--set=null` removes them all. When someone changed them since that version, when the JSON breaks a rule, or when the machine does not answer, nothing is written, the reason is on stderr and the exit code is 1.
 
 Rules for running it:
 
 - Write each option as one argument with `=`. `--machine=` with nothing after it means this computer.
 - If `executable` does not exist, say that hc-mcp has not recorded its path yet and that restarting hc-mcp once records it.
-- If the output of `logs` is not one JSON object, hc-mcp is older than this mod: say that hc-mcp must be updated and its clients restarted. An exit code of 2, which means an unknown option, says the same for `clear-logs`.
+- If the output of `logs` or `settings` is not one JSON object although the exit code is 0, hc-mcp is older than this mod: say that hc-mcp must be updated and its clients restarted. An exit code of 2, which means an unknown option, says the same for all of them.
 - If `exec` rejects or the exit code is not 0, show the exit code and stderr. Do not retry on your own.
-- `logs` can take over 5 seconds and `clear-logs` over 10 seconds while a machine does not answer. Never start a run while the same copy's previous one is still going, and keep showing the entries you have until the new ones arrive.
+- `logs` can take over 5 seconds, and `clear-logs` and `settings` over 10 seconds, while a machine does not answer. Never start a run while the same copy's previous one is still going, and keep showing the entries you have until the new ones arrive.
 - In WSL mode, check in the running app where the mod's local `exec` runs. `executable` holds a Windows path. If `exec` runs inside WSL, convert the path with `wslpath -u` and run it there through Windows interop.
 
 ### Activity log
@@ -229,6 +248,7 @@ Any of these may be on this computer, whichever version the user had before. Non
 
 - `~/.config/hc-mcp/logs/`: log files. hc-mcp no longer writes or reads them, so the mod must not read them either. Leave them alone; `clear-logs --all` deletes them.
 - `log.files` in `config.json`: settings of those files, accepted without any effect. Do not show them, do not report them as unknown, and leave them in the file.
+- `per_machine.<name>` (a remote machine) and `local_machine` (this computer) in `config.json`: where the settings of one machine used to be, in the form described under "Machine settings". While one of them still sets a value, hc-mcp follows it on this computer and ignores what the machine keeps for itself. Offer to move it as described under "Settings"; do not move it without the user. One that sets nothing (`{}`, or only empty objects) has no effect.
 - `monitor.space_name` in `config.json`: replaced by `space_name`. Remove it from `monitor` when you update the mod.
 
 ## What the mod does
@@ -256,18 +276,26 @@ The mod has three views. Read the props with `props()` or in `init(props, cx)` a
 
 ### Settings
 
-- Show and edit every setting above. Remote machines come from `machines()` in `herdr.d.ts`, which leaves out temporary ones. Also show the names in `per_machine` or `machines.allow` that it does not list, marked as unknown.
-- For each machine, show what actually applies: whether it is reachable, each permission, the lists, and its space. Mark which values come from an override. An override that sets a value to exactly what applies without it is marked as the default (`machines.inherited`), not as an override.
-- When a machine gets its first override of a list, start from a copy of the global list, so that adding one pattern does not silently drop the global ones. After that, what the user removes stays removed.
-- Offer a way back for every value set in the file that differs from what applies without it. A value is a switch, a number, a string or a whole list; two lists are equal when they hold the same entries, in any order. Use the "Use default" label (`common.use_default`) for this action. A value set to exactly what applies without it gets no such action: show it as the default.
-  - Outside `per_machine`, `local_machine` and `monitor`, the action removes the key, so its default above applies again.
-  - Inside `per_machine.<name>` and `local_machine`, it removes the key from the override, so the value from `defaults` applies again.
-  - Remove every object that the removal leaves empty, such as `run`, `permissions.others` or `per_machine.<name>`.
+- Show and edit every setting above. Remote machines come from `machines()` in `herdr.d.ts`, which leaves out temporary ones. Also show the names in `machines.allow` or `per_machine` that it does not list, marked as unknown.
+- For each machine, show what actually applies: whether it is reachable, each permission, the lists, and its space. Mark which values the machine sets itself (`machines.overridden`). A value that is exactly what applies without it is marked as the default (`machines.inherited`) instead.
+- Read a machine's own settings when its rules or warnings are shown, when `settings-changed` changes, and every 30 seconds while its rules are shown, because other devices can change them. Say next to the rules that they are kept on the machine and apply to every device (`machines.kept_note`).
+- When a machine's settings cannot be read, show the reason (`machines.rules_unreadable`) and disable editing its rules. Never show `defaults`, or values read earlier, as if they applied. Whether the machine is reachable can still be changed.
+- When `settings` reports `error`, show it (`machines.rules_invalid`) with the value as it is, and offer to remove all of the machine's settings after confirming (`machines.rules_clear`). The dialog says that the machine then follows `defaults`, which may allow more.
+- **Moving settings out of `config.json`.** While `per_machine.<name>` or `local_machine` sets a value, show that machine's rules from there, read-only, with a note that they apply only on this computer and that what the machine keeps is ignored (`machines.legacy_note`), and a button to move them (`machines.move`):
+  1. Read what the machine keeps. If that fails, show the reason and change nothing.
+  2. Open a dialog that shows what will be moved and says that it then applies on every device that reaches the machine. If the machine already sets values of its own, show both side by side and let the user choose which to keep; do not merge them. For this computer in WSL mode, also say that the settings apply only in this mode (`machines.move_wsl`).
+  3. If the user keeps those from `config.json`, write them with `settings --set`. Only after that succeeds, or when the user keeps the machine's own, remove the entry from `config.json`. If that last step fails, say so: the entry in `config.json` still applies, and the user can try again.
+  4. When hc does not know the machine (its name is not in `machines()`), there is nowhere to move them: offer to remove them from `config.json` instead, after confirming.
+- When a machine sets a list for the first time, start from a copy of the global list, so that adding one pattern does not silently drop the global ones. After that, what the user removes stays removed.
+- Offer a way back for every value, in `config.json` or in a machine's own settings, that differs from what applies without it. A value is a switch, a number, a string or a whole list; two lists are equal when they hold the same entries, in any order. Use the "Use default" label (`common.use_default`) for this action. A value set to exactly what applies without it gets no such action: show it as the default.
+  - In `config.json`, outside `per_machine`, `local_machine` and `monitor`, the action removes the key, so its default above applies again.
+  - In a machine's own settings, it removes the key there, so the value from `defaults` applies again.
+  - Remove every object that the removal leaves empty, such as `run` or `permissions.others`. When nothing is left of a machine's own settings, write `null`.
   - Offer no such action for keys this prompt does not list.
-- Validate with the rules above before saving, and show the problem instead of saving an invalid file.
+- Validate with the rules above before saving, and show the problem instead of saving invalid settings.
 - Show a warning next to each of these for as long as it is on:
   - The local machine reachable with `own.run` or `exec` on: a shell can edit `config.json`, so hc-mcp's settings no longer protect themselves.
-  - `run` or `exec` on any machine: a shell there can reach other terminals and machines through `hc` or `ssh` without hc-mcp.
+  - `run` or `exec` on any machine: a shell there can reach other terminals and machines through `hc` or `ssh` without hc-mcp, and change the settings that machine keeps.
   - `exec`, or `allow_without_space`: what the model runs this way is not shown in herdr-app.
   - Any `others` permission: the model can touch terminals it did not start, including the user's agents.
   - A machine whose `deny_paths` lacks any of the four default patterns, or with `file_write` or `file_edit` on.
@@ -275,10 +303,17 @@ The mod has three views. Read the props with `props()` or in `init(props, cx)` a
 
 ### Writing the settings
 
+For `config.json`:
+
 - Write with `writeTextFile(path, text, expected)`. Pass the exact text you read, or `null` when there was no file. It replaces the file in one step, and only if nobody changed it since you read it. If it rejects, read the file again: if the text changed, apply the user's change to what is there now and try again; if it did not, the write failed for another reason, so show the error.
 - `~/.config/hc-mcp/` exists once hc-mcp has run on this computer. If it does not exist, say so instead of creating it.
 - Change only the keys the user changed. Keep every other key as it is. Writing the whole file back with your own indentation is fine. A key this prompt does not list, not even as retired, may come from a newer hc-mcp than the one this mod was built for: keep it, do not block saving, and suggest giving an agent the current `~/.config/hc-mcp/MOD_PROMPT.md` to update the mod. Never add a key outside `monitor`.
 - A file that is not valid JSON cannot be edited key by key. Show the parse error, and let the user fix the file or, after confirming, replace it with `{}` (every default).
+
+For a machine's own settings:
+
+- Start from the object and version you last read, change only what the user changed, and write the whole object with `settings --set`. Use the version it prints for the next write, and never run two writes for the same machine at once.
+- If the exit code is 1, read the settings again. If the version changed, apply the user's change to what is there now and try again; if it did not, show stderr and the value that still applies.
 
 ### Spaces
 
@@ -316,8 +351,8 @@ In the machine view, show that machine's own terminals, newest first.
 ### Staying current
 
 - Terminals and spaces: rely on the live data in `herdr.d.ts`.
-- Settings, `spaces.json` and `locales/`: wait on `watchFolder` for `~/.config/hc-mcp/`, and reload what changed (including added or edited `*.json` files under `locales/`). Reload everything each time a watch starts, and when a batch contains the folder itself. On Windows, paths may use `\` and any case, so compare them that way. If the folder does not exist yet or the watch fails, fall back to a slow timer.
-- In WSL mode, `watchFolder` can wait forever without reporting a change or failing, for the Windows hc-mcp folder as well as for Linux paths. Do not rely on it there: while a view is shown, reload the settings, `spaces.json` and `locales/` every 5 seconds.
+- `config.json`, `settings-changed`, `spaces.json` and `locales/`: wait on `watchFolder` for `~/.config/hc-mcp/`, and reload what changed (including added or edited `*.json` files under `locales/`). Reload everything each time a watch starts, and when a batch contains the folder itself. On Windows, paths may use `\` and any case, so compare them that way. If the folder does not exist yet or the watch fails, fall back to a slow timer.
+- In WSL mode, `watchFolder` can wait forever without reporting a change or failing, for the Windows hc-mcp folder as well as for Linux paths. Do not rely on it there: while a view is shown, reload `config.json`, `settings-changed`, `spaces.json` and `locales/` every 5 seconds.
 - Activity log: nothing reports a new entry. Run `logs` when a view that shows the log opens, and every 15 seconds while it is shown. Do not run it for a view that is not shown, except for the launcher's count.
 
 ### Icon
@@ -352,7 +387,7 @@ Give the **Danger Zone** a section of its own in the global view's Settings, pla
    - On confirm, run `clear-logs --all` as described under "Running hc-mcp". It prints `removed <n> log files` and `removed <n> entries`. If it cannot reach a machine, it still clears the rest, writes the failures to stderr and exits with code 1.
    - On exit code 0, show how many entries were removed. On exit code 1, show which machines failed. In both cases, move the unseen `denied`/`error` watermark to now and reload the log.
 2. **Reset settings**
-   - The dialog says that every setting returns to its default, and that the defaults reach no machine at all (`machines.local` is false and `machines.allow` is empty). It also says that a running hc-mcp applies this from its next call, and that `monitor` (the mod's own settings, such as the language) is kept. If `config.json` is not valid JSON, it says instead that `monitor` cannot be kept and the file becomes `{}`.
+   - The dialog says that every setting in `config.json` returns to its default, and that the defaults reach no machine at all (`machines.local` is false and `machines.allow` is empty). It also says that a running hc-mcp applies this from its next call, that `monitor` (the mod's own settings, such as the language) is kept, and that what each machine keeps for itself stays too, while machine settings still in `config.json` are removed (`danger_zone.reset_keeps_machines`). If `config.json` is not valid JSON, it says instead that `monitor` cannot be kept and the file becomes `{}`.
    - On confirm, write `config.json` as an object that holds only `monitor`, or `{}` when there is no `monitor` or the file is not valid JSON, with `writeTextFile` as under "Writing the settings". This also removes keys this prompt does not list.
    - When there is no `config.json`, every setting is already at its default: disable the action and say so.
 3. **Remove hc-mcp mod**: the button described under "Removing the mod".
@@ -370,7 +405,7 @@ Provide a removal action so the user can cleanly strip hc-mcp's UI from herdr-ap
   2. Remove any `hc-mcp` entries (`content?.mod === "hc-mcp"`, both in `children` and in `floating`—note that `floating` items omit `"type"`) from personal layout files under `${appHome()}/layouts/`. Skip Herdr's shipped layouts (`main`, `terminals`, `win98`, or any layout listed as `"layout:<name>"` in `${appHome()}/installed.json`). Apply the updated active personal layout via `run("layout.set", { layout })` and write any other modified personal layout files with `writeTextFile`.
   3. Close open `hc-mcp` mod panes and tabs: for each pane in `panes()` with `mod === "hc-mcp"`, close its tab with `run("tab.close", { id: p.tab, confirmed: true })` when it is the tab's only pane (if that was the space's only tab, Herdr closes the empty space automatically; any space that still has running terminals stays open so terminals are not killed), or close only that pane with `run("pane.close", { pane: p.pane })` when the tab is split.
   4. If a persistent floating launcher window (`keep: true`) is open, close it with `closeOverlay` (track its overlay id in `shared(...)`) so Herdr clears its kept state.
-  5. Close any other open `hc-mcp` overlay (such as the global overlay) with `closeOverlay`, delete `${appHome()}/mods/hc-mcp/` recursively using `readdir(..., { withFileTypes: true })`, `unlink`, and `rmdir` from `fs/promises` (`fs/promises` has no `rm`), post a `notify` toast confirming removal and noting that `~/.config/hc-mcp/` (`config.json`, `locales/`, `MOD_PROMPT.md`) and the activity log were preserved, and close the confirmation dialog last with `closeOverlay` so the removal task is not canceled before deletion completes.
+  5. Close any other open `hc-mcp` overlay (such as the global overlay) with `closeOverlay`, delete `${appHome()}/mods/hc-mcp/` recursively using `readdir(..., { withFileTypes: true })`, `unlink`, and `rmdir` from `fs/promises` (`fs/promises` has no `rm`), post a `notify` toast confirming removal and noting that `~/.config/hc-mcp/` (`config.json`, `locales/`, `MOD_PROMPT.md`), the activity log and the settings each machine keeps were preserved, and close the confirmation dialog last with `closeOverlay` so the removal task is not canceled before deletion completes.
 - **What it keeps**: Never delete `~/.config/hc-mcp/` or anything inside it (such as `config.json`, `spaces.json`, `locales/` and `MOD_PROMPT.md`). The user can either rebuild the mod cleanly from `~/.config/hc-mcp/MOD_PROMPT.md` with their settings intact, or remove the hc-mcp binary and `~/.config/hc-mcp/` to uninstall completely.
 
 ## Do not
@@ -378,4 +413,4 @@ Provide a removal action so the user can cleanly strip hc-mcp's UI from herdr-ap
 - Do not act for the model: the mod never starts terminals, sends input, or runs commands on its behalf. It shows, removes finished terminals, edits settings and clears the log when the user asks.
 - Do not make, close or change spaces or tabs, except closing hc-mcp's own mod tabs or panes during the user-confirmed removal action under "Removing the mod". hc-mcp manages its spaces.
 - Do not change terminal labels.
-- Do not touch other mods, Herdr's shipped read-only layouts, or Herdr's generated files (`AGENTS.md`, `*.d.ts`, `frame/`), and write nothing in `~/.config/hc-mcp/` other than `config.json`. Only edit a personal layout (or clone a shipped layout with the user's approval) to place or remove the global launcher. Run no hc-mcp command other than `logs` and `clear-logs`, as under "Running hc-mcp", and run `clear-logs` only after the user confirms.
+- Do not touch other mods, Herdr's shipped read-only layouts, or Herdr's generated files (`AGENTS.md`, `*.d.ts`, `frame/`), and write nothing in `~/.config/hc-mcp/` other than `config.json`. Only edit a personal layout (or clone a shipped layout with the user's approval) to place or remove the global launcher. Run no hc-mcp command other than `logs`, `clear-logs` and `settings`, as under "Running hc-mcp". Run `clear-logs` only after the user confirms, and `settings --set` only for a change the user made.

@@ -3,11 +3,13 @@ package server
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/CloudHolic/hc-mcp/internal/config"
 	"github.com/CloudHolic/hc-mcp/internal/hc"
 )
 
@@ -91,10 +93,14 @@ func (t *tools) ls(ctx context.Context, _ *mcp.CallToolRequest, in lsInput) (*mc
 		return nil, lsResult{}, err
 	}
 
+	policies := map[string]config.Policy{}
 	if in.Machine != nil {
-		if _, err := machinePolicy(cfg, *in.Machine); err != nil {
+		p, err := t.policy(ctx, cfg, *in.Machine)
+		if err != nil {
 			return nil, lsResult{}, err
 		}
+
+		policies[*in.Machine] = p
 	}
 
 	all, err := t.hc.List(ctx, nil)
@@ -103,13 +109,28 @@ func (t *tools) ls(ctx context.Context, _ *mcp.CallToolRequest, in lsInput) (*mc
 	}
 
 	out := lsResult{notice: n, Terminals: []terminalEntry{}}
-	for _, term := range all {
-		machine := hc.MachineOf(term.Address)
-		if in.Machine != nil && machine != *in.Machine {
-			continue
+	if in.Machine == nil {
+		var names []string
+		for _, term := range all {
+			if m := hc.MachineOf(term.Address); cfg.Reaches(m) && !slices.Contains(names, m) {
+				names = append(names, m)
+			}
 		}
 
-		if p := cfg.Policy(machine); p.Allowed && listAccess.allows(p.Permissions, owned(cfg, term)) {
+		found := resolveAll(ctx, cfg, names, t.settings.Get)
+		for _, m := range names {
+			if err := found[m].err; err != nil {
+				out.add("terminals left out: " + err.Error())
+				continue
+			}
+
+			policies[m] = found[m].Policy
+		}
+	}
+
+	for _, term := range all {
+		p, ok := policies[hc.MachineOf(term.Address)]
+		if ok && listAccess.allows(p.Permissions, owned(cfg, term)) {
 			out.Terminals = append(out.Terminals, terminalView(cfg, term))
 		}
 	}
@@ -195,7 +216,11 @@ func (t *tools) send(ctx context.Context, _ *mcp.CallToolRequest, in sendInput) 
 		return nil, sendResult{notice: n}, t.hc.Send(ctx, term.Address, in.Text)
 	}
 
-	p := cfg.Policy(hc.MachineOf(term.Address))
+	p, err := t.policy(ctx, cfg, hc.MachineOf(term.Address))
+	if err != nil {
+		return nil, sendResult{}, err
+	}
+
 	if err := readAccess.require(cfg, p.Permissions, term); err != nil {
 		return nil, sendResult{}, err
 	}

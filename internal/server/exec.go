@@ -33,7 +33,7 @@ func (t *tools) exec(ctx context.Context, _ *mcp.CallToolRequest, in execInput) 
 		return nil, execResult{}, err
 	}
 
-	p, err := machinePolicy(cfg, in.Machine)
+	p, err := t.policy(ctx, cfg, in.Machine)
 	if err != nil {
 		return nil, execResult{}, err
 	}

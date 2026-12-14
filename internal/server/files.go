@@ -58,7 +58,7 @@ func (t *tools) openFile(ctx context.Context, in fileInput, action string, allow
 		return nil, n, err
 	}
 
-	p, err := machinePolicy(cfg, in.Machine)
+	p, err := t.policy(ctx, cfg, in.Machine)
 	if err != nil {
 		return nil, n, err
 	}
