@@ -60,13 +60,6 @@ func (t *tools) machines(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}
 		out.Latest, out.HowToUpdate = s.Latest, s.HowTo
 	}
 
-	visible, err := t.spaces.Visible(ctx)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "hc-mcp: herdr-app spaces: %v\n", err)
-		out.add("herdr-app spaces: " + err.Error())
-		visible = func(string) bool { return false }
-	}
-
 	states := make(map[string]string)
 	if cfg.Reaches("") {
 		states[""] = "local"
@@ -90,8 +83,15 @@ func (t *tools) machines(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}
 
 	names := slices.Sorted(maps.Keys(states))
 	policies := resolveAll(ctx, cfg, names, t.settings.Fresh)
+
+	visible, err := t.spaces.Visible(ctx, names)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "hc-mcp: herdr-app spaces: %v\n", err)
+		out.add("herdr-app spaces: " + err.Error())
+	}
+
 	for _, name := range names {
-		e := entry(name, states[name], visible(name), policies[name])
+		e := entry(name, states[name], visible[name], policies[name])
 		_, e.SettingsInConfig = cfg.Override(name)
 		out.Machines = append(out.Machines, e)
 	}

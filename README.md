@@ -287,7 +287,7 @@ hc-mcp settings --machine=my-server --set=null --version=1  # follow defaults ag
 
 The settings take `permissions`, `deny_paths`, `cwd_roots`, `cwd_roots_empty` and `exec_timeout_seconds`, in the same form as `defaults`. They do not make a machine reachable; that stays in each device's `config.json`.
 
-- Each permission switch is decided on its own: a switch the machine sets wins, one left out comes from `defaults`. As `defaults` belongs to each device, what a machine leaves out may differ between devices.
+- Each permission switch is decided on its own: a switch the machine sets wins, one left out comes from `defaults`. As `defaults` belongs to each device, what a machine leaves out may differ between devices. A switch the machine sets stays when you change `defaults`, even if the two were equal.
 - A list the machine sets replaces the global list. `"deny_paths": []` for a machine removes every protected pattern there.
 
 `deny_paths` patterns are split on `/`. `*`, `?` and `[...]` match within one element, `**` matches any number of elements, and a pattern that does not start with `/` matches at any depth. Case is ignored on every machine, and so are the trailing dots, trailing spaces and `::$DATA` suffixes that Windows drops when it opens a file. The full validation rules are in the contract section of [`MOD_PROMPT.md`](MOD_PROMPT.md). A key hc-mcp does not know makes the file, or the machine's settings, invalid.
@@ -310,7 +310,9 @@ The settings a machine keeps are read again when they are older than 30 seconds:
 
 ## herdr-app spaces
 
-hc-mcp keeps one space per machine in herdr-app, named `space_name`. Its first tab holds the monitor mod, and the terminals the model starts appear as the tabs after it. hc-mcp makes the space at the first `run` on that machine, or when the model calls `panel`, and makes it again after you close it. It records the spaces in `~/.config/hc-mcp/spaces.json`.
+hc-mcp keeps one space per machine in herdr-app, named `space_name`. Its first tab holds the monitor mod, and the terminals the model starts appear as the tabs after it. hc-mcp makes the space at the first `run` on that machine, or when the model calls `panel`, and makes it again after you close it.
+
+Which space it is, is recorded on the machine, in the document `hc-mcp-space` of its herdr-core, so every device that reaches the machine through hc-mcp uses the same one. You can rename the space. hc-mcp 0.2.0 and earlier kept this record on each device and could make a second space, so update hc-mcp on every device. If a machine already has two, ask the model to open the hc-mcp panel: it shows the one in use, and you can close the other.
 
 Making a space needs `herdr-app` on `PATH` and its window open. When hc-mcp cannot get a space, `run` is refused unless `allow_without_space` is on.
 
@@ -396,13 +398,13 @@ hc-mcp also tells the model these rules through the MCP `instructions` and tool 
 
 ## Files
 
-The activity log and the settings of each machine are in herdr-core. Everything else hc-mcp keeps is in `~/.config/hc-mcp/` (on Windows, `%USERPROFILE%\.config\hc-mcp\`), which hc-mcp creates at startup:
+The activity log, the settings of each machine and the record of its hc-mcp space are in herdr-core. Everything else hc-mcp keeps is in `~/.config/hc-mcp/` (on Windows, `%USERPROFILE%\.config\hc-mcp\`), which hc-mcp creates at startup:
 
 | File | Written by | Contents |
 |---|---|---|
 | `config.json` | you and the monitor mod | The settings, except those each machine keeps. |
 | `logs/` | hc-mcp 0.1.0 | Log files of that version. Later versions do not use them; `hc-mcp clear-logs` deletes them. |
-| `spaces.json` | hc-mcp | The hc-mcp space and mod tab of each machine. |
+| `spaces.json` | hc-mcp 0.2.0 and earlier | The spaces that version made. Later versions do not use it, so you can delete it once hc-mcp is updated. |
 | `locales/` | hc-mcp, at every start | The monitor mod's translations. Bundled files are updated; files you added are kept. |
 | `MOD_PROMPT.md` | hc-mcp, at every start | The prompt for the monitor mod. |
 | `executable` | hc-mcp, at every start | The path of the running executable, which the monitor mod uses to run hc-mcp. |

@@ -1,67 +1,49 @@
 package space
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
-	"path/filepath"
+
+	"github.com/CloudHolic/hc-mcp/internal/hc"
 )
 
-// record is the space hc-mcp made for one machine and its mod tab, in the IDs herdr-app uses.
+// docName names the document in which a machine's own core keeps the record of its space.
+// It cannot be configured, because every computer has to find the same one.
+const docName = "hc-mcp-space"
+
+// record is the space hc-mcp made on a machine and its mod tab. The IDs carry no "<machine>/" prefix,
+// since each computer may have another name for the machine.
 type record struct {
 	Space string `json:"space"`
 	Tab   string `json:"tab"`
 }
 
-// readRecords returns no records when the file is missing or broken:
-// hc-mcp then makes the spaces again and rewrites the file.
-func readRecords(path string) map[string]record {
-	recs := map[string]record{}
-
-	data, err := os.ReadFile(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return recs
-	}
-	if err == nil {
-		err = json.Unmarshal(data, &recs)
-	}
+// read returns the record on machine and its version; the record is empty when there is none.
+func (m *Manager) read(ctx context.Context, machine string) (record, uint64, error) {
+	value, version, err := m.hc.DocGet(ctx, machine, docName)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "hc-mcp: %s: %v; making spaces again\n", path, err)
-		return map[string]record{}
+		return record{}, 0, err
 	}
 
-	return recs
+	var rec record
+	if err := json.Unmarshal(value, &rec); err != nil {
+		fmt.Fprintf(os.Stderr, "hc-mcp: doc %s of machine %q: %v; recording the space again\n", docName, machine, err)
+		return record{}, version, nil
+	}
+
+	return rec, version, nil
 }
 
-// writeRecords replaces the file in one step, since other hc-mcp processes may read it at the same time.
-func writeRecords(path string, recs map[string]record) error {
-	data, err := json.Marshal(recs)
-	if err != nil {
-		return err
+// save replaces the record on machine if it is still at version, and returns the record that counts with
+// its version: when another hc-mcp recorded a space first, that is the other one's.
+func (m *Manager) save(ctx context.Context, machine string, rec record, version uint64) (record, uint64, error) {
+	version, err := m.hc.DocSet(ctx, machine, docName, rec, version)
+	if e, ok := errors.AsType[*hc.Error](err); ok && e.Kind == "conflict" {
+		return m.read(ctx, machine)
 	}
 
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
-	}
-
-	f, err := os.CreateTemp(dir, "spaces-*.json")
-	if err != nil {
-		return err
-	}
-
-	_, err = f.Write(data)
-	if cerr := f.Close(); err == nil {
-		err = cerr
-	}
-	if err == nil {
-		err = os.Rename(f.Name(), path)
-	}
-	if err != nil {
-		return errors.Join(err, os.Remove(f.Name()))
-	}
-
-	return nil
+	return rec, version, err
 }

@@ -287,7 +287,7 @@ hc-mcp settings --machine=my-server --set=null --version=1  # 다시 defaults를
 
 `permissions`, `deny_paths`, `cwd_roots`, `cwd_roots_empty`, `exec_timeout_seconds`를 `defaults`와 같은 모양으로 지정할 수 있습니다. 여기에 적는 것만으로 머신이 허용되지는 않습니다. 어떤 머신에 접근할지는 각 기기의 `config.json`이 정합니다.
 
-- 각 권한 스위치는 개별적으로 결정됩니다. 머신이 정한 스위치가 우선하고, 생략한 스위치는 `defaults`를 따릅니다. `defaults`는 기기마다 따로이므로, 머신이 정하지 않은 값은 기기에 따라 다를 수 있습니다.
+- 각 권한 스위치는 개별적으로 결정됩니다. 머신이 정한 스위치가 우선하고, 생략한 스위치는 `defaults`를 따릅니다. `defaults`는 기기마다 따로이므로, 머신이 정하지 않은 값은 기기에 따라 다를 수 있습니다. 머신이 정한 스위치는 `defaults`와 값이 같았더라도 `defaults`를 바꿀 때 함께 바뀌지 않습니다.
 - 목록 항목(`deny_paths`, `cwd_roots`)은 머신이 정하면 전역 목록을 통째로 대체합니다. 특정 머신에 `"deny_paths": []`를 쓰면 그 머신의 모든 보호 패턴이 제거됩니다.
 
 `deny_paths` 패턴은 `/`로 구분된 요소 단위로 비교합니다. `*`, `?`, `[...]`는 한 요소 안에서, `**`는 0개 이상의 요소에 매치되며, `/`로 시작하지 않는 패턴은 모든 깊이에서 매치됩니다. 모든 머신에서 대소문자를 구분하지 않고, Windows가 파일을 열 때 무시하는 끝의 점과 공백, `::$DATA`도 무시하고 비교합니다. 전체 검증 규칙은 [`MOD_PROMPT.md`](MOD_PROMPT.md)의 계약 절을 참고하세요. hc-mcp가 모르는 키가 들어 있으면 그 파일이나 그 머신의 설정 전체가 무효로 처리됩니다.
@@ -310,7 +310,9 @@ hc-mcp는 매 요청 전에 설정 파일을 확인하므로 저장한 변경은
 
 ## herdr-app space
 
-hc-mcp는 herdr-app에 머신마다 `space_name` 이름의 space를 하나씩 유지합니다. 첫 탭에는 감시 mod가 들어가고, 모델이 시작한 터미널은 그 뒤 탭으로 붙습니다. 해당 머신에서 처음 `run`을 호출하거나 모델이 `panel`을 호출할 때 space를 만들며, 사용자가 닫으면 다음에 다시 만듭니다. 만든 space는 `~/.config/hc-mcp/spaces.json`에 기록합니다.
+hc-mcp는 herdr-app에 머신마다 `space_name` 이름의 space를 하나씩 유지합니다. 첫 탭에는 감시 mod가 들어가고, 모델이 시작한 터미널은 그 뒤 탭으로 붙습니다. 해당 머신에서 처음 `run`을 호출하거나 모델이 `panel`을 호출할 때 space를 만들며, 사용자가 닫으면 다음에 다시 만듭니다.
+
+어느 space가 hc-mcp space인지는 그 머신에 기록합니다(그 머신 herdr-core의 `hc-mcp-space` 문서). 그래서 hc-mcp로 그 머신에 접근하는 모든 기기가 같은 space를 사용합니다. space 이름은 바꿔도 됩니다. hc-mcp 0.2.0 이하는 이 기록을 기기마다 따로 두어 space를 하나 더 만들 수 있으므로, 모든 기기의 hc-mcp를 업데이트하세요. 이미 두 개가 있다면 모델에게 hc-mcp 패널을 열어 달라고 요청하세요. 사용 중인 space가 열리므로 다른 하나를 닫으면 됩니다.
 
 space를 새로 만들려면 `herdr-app`이 `PATH`에 있고 앱 창이 열려 있어야 합니다. space를 구하지 못하면 `allow_without_space`가 켜져 있지 않는 한 `run`이 거부됩니다.
 
@@ -396,13 +398,13 @@ hc-mcp는 MCP `instructions`와 도구 설명(description)으로도 위 원칙�
 
 ## 파일 위치
 
-활동 로그와 각 머신의 설정은 herdr-core에 있습니다. 그 밖에 hc-mcp가 관리하는 파일은 모두 `~/.config/hc-mcp/`(Windows는 `%USERPROFILE%\.config\hc-mcp\`)에 있으며, 시작 시 디렉터리가 없으면 자동으로 만듭니다.
+활동 로그, 각 머신의 설정, hc-mcp space 기록은 herdr-core에 있습니다. 그 밖에 hc-mcp가 관리하는 파일은 모두 `~/.config/hc-mcp/`(Windows는 `%USERPROFILE%\.config\hc-mcp\`)에 있으며, 시작 시 디렉터리가 없으면 자동으로 만듭니다.
 
 | 파일 | 쓰는 쪽 | 내용 |
 |---|---|---|
 | `config.json` | 사용자와 감시 mod | 설정(각 머신이 보관하는 설정 제외). |
 | `logs/` | hc-mcp 0.1.0 | 그 버전의 로그 파일. 이후 버전은 쓰지 않으며 `hc-mcp clear-logs`가 지웁니다. |
-| `spaces.json` | hc-mcp | 머신별 hc-mcp space와 mod 탭. |
+| `spaces.json` | hc-mcp 0.2.0 이하 | 그 버전이 만든 space의 기록. 이후 버전은 쓰지 않으므로 업데이트한 뒤 지워도 됩니다. |
 | `locales/` | hc-mcp, 시작할 때마다 | 감시 mod의 번역. 기본 파일은 갱신하고, 사용자가 추가한 파일은 그대로 둡니다. |
 | `MOD_PROMPT.md` | hc-mcp, 시작할 때마다 | 감시 mod 프롬프트. |
 | `executable` | hc-mcp, 시작할 때마다 | 실행 중인 실행 파일의 경로. 감시 mod가 hc-mcp를 실행할 때 씁니다. |

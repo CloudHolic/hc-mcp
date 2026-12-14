@@ -39,10 +39,11 @@ type Space struct {
 	Tabs    []Tab   `json:"tabs"`
 }
 
-// Tab is a tab of a space.
+// Tab is a tab of a space. Terminals holds its terminal panes; mod panes are not listed.
 type Tab struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID        string            `json:"id"`
+	Name      string            `json:"name"`
+	Terminals []json.RawMessage `json:"terminals"`
 }
 
 // Spaces lists the spaces of the open window.

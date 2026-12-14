@@ -126,7 +126,7 @@ func run() error {
 		fmt.Fprintln(os.Stderr, "hc-mcp: herdr-app not found on PATH; run uses only spaces made earlier:", err)
 	}
 
-	spaces := space.NewManager(dir, c.home, app, c.client)
+	spaces := space.NewManager(c.home, app, c.client)
 	guard := config.Guard{Dir: dir, File: path, Exe: exe, Resolve: c.resolve}
 	srv, err := server.New(store, c.client, guard, spaces, upd)
 	if err != nil {

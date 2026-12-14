@@ -13,7 +13,7 @@ You are building a herdr-app mod for hc-mcp. hc-mcp is an MCP server that gives 
 1. Read `~/.config/herdr-app/AGENTS.md`, `~/.config/herdr-app/herdr.d.ts` and `~/.config/herdr-app/gpui-kit.d.ts`, and follow them. They describe the herdr-app version installed here and they take precedence over anything you remember. Do not edit them.
 2. Put the mod in `~/.config/herdr-app/mods/hc-mcp/`. hc-mcp opens it by that folder name, so do not pick another one. Set `mod.json` `"place": "none"`: the mod appears where hc-mcp opens it, in the global launcher slot you set up, and in the global overlay (see "Where the mod appears").
 3. `herdr-app check` runs `init()` for real. While `checking()` is true, do not write files or run `exec` or `hc`.
-4. You are not done until `herdr-app check ~/.config/herdr-app/mods/hc-mcp` passes and the mod works in the running app. The check renders once with no live data, so also look at the mod in the app (`herdr-app shot` captures the window) to confirm what this prompt asks you to confirm there. If `spaces.json` (below) records a space for this computer whose tab is open, look at the mod there. Otherwise open a copy for testing with `herdr-app do tab.new '{"mod":"hc-mcp","props":{"machine":""}}'` and close that tab when you are done. Look at the global view with `herdr-app do mod.open '{"name":"hc-mcp"}'`, and close it with `herdr-app do overlay.close '{}'`. Also confirm that the always-visible global launcher appears cleanly in the window (including when the sidebar is collapsed, if placed in the sidebar) and opens the global view. Do not create, close or change hc-mcp's spaces yourself.
+4. You are not done until `herdr-app check ~/.config/herdr-app/mods/hc-mcp` passes and the mod works in the running app. The check renders once with no live data, so also look at the mod in the app (`herdr-app shot` captures the window) to confirm what this prompt asks you to confirm there. If this computer has an hc-mcp space (see "Spaces"), look at the mod there. Otherwise open a copy for testing with `herdr-app do tab.new '{"mod":"hc-mcp","props":{"machine":""},"name":"mod test"}'` and close that tab when you are done. Keep that tab name: hc-mcp takes a tab named `hc-mcp` that holds only a mod for its own. Look at the global view with `herdr-app do mod.open '{"name":"hc-mcp"}'`, and close it with `herdr-app do overlay.close '{}'`. Also confirm that the always-visible global launcher appears cleanly in the window (including when the sidebar is collapsed, if placed in the sidebar) and opens the global view. Do not create, close or change hc-mcp's spaces yourself.
 5. The log and the settings you test with are the user's real ones, and entries about a remote machine disappear on every device that reaches it. To test clearing a machine's log, clearing the whole log, resetting the settings or removing the mod, open the confirmation dialog, check it and cancel it. To test deleting one entry, ask the user which entry may go. Put back any setting you change for a test. What a machine keeps for itself applies to every device that reaches it, so test writing it on this computer only, and leave moving settings out of `config.json` to the user.
 
 ### New mod or update
@@ -40,13 +40,12 @@ Everything hc-mcp guarantees to the mod is in the next section. Do not read or d
 All in `~/.config/hc-mcp/` (on Windows, `%USERPROFILE%\.config\hc-mcp\`):
 
 - `config.json`: the settings. hc-mcp only reads it; people and this mod write it. It may not exist, in which case every default below applies.
-- `spaces.json`: the spaces hc-mcp made, described under "Spaces". hc-mcp writes it; the mod only reads it.
 - `locales/`: JSON translation catalogs for the mod's UI, described under "Localization". hc-mcp writes the bundled ones (`en.json`, `ko.json`, etc.) on every start and preserves any extra `*.json` files added by the user. The mod only reads this folder.
 - `settings-changed`: hc-mcp rewrites it each time `hc-mcp settings --set` changes a machine's own settings from this computer. When its content changes, read the settings of the machines you show again. The mod never writes it.
 - `executable`: the absolute path of the hc-mcp executable, with no trailing newline. hc-mcp writes it every time its server starts. The mod only reads it, to run hc-mcp (see "Running hc-mcp").
 - `update.json` and `MOD_PROMPT.md`: hc-mcp's own files. Leave them alone.
 
-The activity log and the settings that each machine keeps for itself are not in this folder. Read them as described under "Running hc-mcp". Anything else in the folder comes from another version of hc-mcp or from the user: leave it alone.
+The activity log, the settings that each machine keeps for itself and the record of its hc-mcp space are not in this folder. Read the first two as described under "Running hc-mcp", and find the space as described under "Spaces". Anything else in the folder comes from another version of hc-mcp or from the user: leave it alone.
 
 On Windows when Herdr runs in WSL mode (`settings()?.wsl` is set), hc-mcp still runs on Windows and keeps these files in Windows `%USERPROFILE%\.config\hc-mcp\`, while `home()` returns the WSL Linux home and `appHome()` stays on Windows (`%USERPROFILE%\.config\herdr-app` by default). In WSL mode, locate the Windows hc-mcp folder (for example, the sibling `hc-mcp` directory next to `appHome()` when `appHome()` is under `.config`) instead of `home()`, and confirm in the running app that reading and writing that folder work under WSL. Watching it does not; see "Staying current".
 
@@ -178,15 +177,7 @@ These rules decide what applies on a machine:
 
 hc-mcp makes one space per machine, named `space_name`, whose first tab holds this mod. The terminals the model starts appear as the tabs after it. hc-mcp makes the space at the model's first `run` on that machine, or when the model calls hc-mcp's `panel` tool, and makes it again after the user closes it. Closing the mod's tab closes the space when it is the only tab there; when other tabs are left, `panel` puts the mod's tab back in front.
 
-`spaces.json` records these spaces:
-
-```json
-{"": {"space": "sp…", "tab": "tb…"}, "edgexpert": {"space": "edgexpert/sp…", "tab": "edgexpert/tb…"}}
-```
-
-- Keys are machine names, `""` for this computer. Values are the ids that herdr-app's command line uses, where a space or tab on another machine starts with `<machine>/`.
-- A machine without a key has no hc-mcp space yet. A recorded space may have been closed since; it is then missing from `spaces()`.
-- hc-mcp replaces the file in one step. A missing file means no records. A file that is not valid JSON means no records too: show the problem; hc-mcp rewrites the file the next time it makes a space.
+Every device that reaches a machine shows the same spaces and tabs there, and hc-mcp on each of them uses the same hc-mcp space. The record of which one that is lies in the machine's herdr-core, where a mod cannot read it. Find it in the live data instead: an hc-mcp space of a machine is an entry of `spaces()` with that `machine` (`null` for this computer) that has a tab with a pane in `panes()` whose `mod` is `hc-mcp`. Do not go by the names of the space or the tab, because people can rename both.
 
 ### Running hc-mcp
 
@@ -250,6 +241,9 @@ Any of these may be on this computer, whichever version the user had before. Non
 - `log.files` in `config.json`: settings of those files, accepted without any effect. Do not show them, do not report them as unknown, and leave them in the file.
 - `per_machine.<name>` (a remote machine) and `local_machine` (this computer) in `config.json`: where the settings of one machine used to be, in the form described under "Machine settings". While one of them still sets a value, hc-mcp follows it on this computer and ignores what the machine keeps for itself. Offer to move it as described under "Settings"; do not move it without the user. One that sets nothing (`{}`, or only empty objects) has no effect.
 - `monitor.space_name` in `config.json`: replaced by `space_name`. Remove it from `monitor` when you update the mod.
+- `~/.config/hc-mcp/spaces.json`: hc-mcp no longer writes or reads it, and it does not know the spaces other devices made. The mod must not read it either. Leave the file alone.
+- A second hc-mcp space on the same machine, made by another device. hc-mcp uses only one of them. Show it as described under "Spaces" in "What the mod does", and leave closing it to the user.
+- hc-mcp tabs whose props have no `space`. They work, but see "Machine view" for the name they show.
 
 ## What the mod does
 
@@ -257,7 +251,8 @@ Any of these may be on this computer, whichever version the user had before. Non
 
 The mod has three views. Read the props with `props()` or in `init(props, cx)` and pick the view from them:
 
-- **Machine view**, when the props have a `machine` string (`typeof props?.machine === "string"`). hc-mcp opens the mod this way as the first tab of each machine's hc-mcp space, with the props `{"machine": "<name>"}` (`""` for this computer).
+- **Machine view**, when the props have a `machine` string (`typeof props?.machine === "string"`). hc-mcp opens the mod this way as the first tab of each machine's hc-mcp space, with the props `{"machine": "<name>", "space": "sp…"}` (`""` for the computer that opened it).
+  - Every device that reaches the machine shows this same tab, and `props.machine` is only the name that the device which opened it uses. So take the machine from the entry of `spaces()` whose id, without any `<machine>/` prefix, equals `props.space`: its `machine`, or `""` when that is `null`. Look it up when rendering, because `spaces()` may fill in later. Use `props.machine` only when the props have no `space`, and show loading, not another machine's data, while the space is not listed yet.
   - Show that machine's name at the top, then its own terminals and its activity: run `logs` with `--machine=<that machine>`. Each machine has a space of its own—this computer is a managed machine too, not a global hub—so there is no control for picking another machine and no settings button here.
   - Keep the root container background square with no outer rounded corners or outer border, so layouts that use `corners` (such as Herdr's default `main` layout) cut the pane cleanly without disabling corner rounding.
   - Do not rename or move the tab. hc-mcp names it and keeps it first.
@@ -277,7 +272,7 @@ The mod has three views. Read the props with `props()` or in `init(props, cx)` a
 ### Settings
 
 - Show and edit every setting above. Remote machines come from `machines()` in `herdr.d.ts`, which leaves out temporary ones. Also show the names in `machines.allow` or `per_machine` that it does not list, marked as unknown.
-- For each machine, show what actually applies: whether it is reachable, each permission, the lists, and its space. Mark which values the machine sets itself (`machines.overridden`). A value that is exactly what applies without it is marked as the default (`machines.inherited`) instead.
+- For each machine, show what actually applies: whether it is reachable, each permission, the lists, and its space. Mark where each value comes from: one that the machine's own settings contain is set on the machine (`machines.overridden`), even when it equals the one in `defaults`; any other follows `defaults` (`machines.inherited`). The difference matters, because a later change of `defaults` does not reach a value set on the machine. Explain this once next to the rules (`machines.source_note`).
 - Read a machine's own settings when its rules or warnings are shown, when `settings-changed` changes, and every 30 seconds while its rules are shown, because other devices can change them. Say next to the rules that they are kept on the machine and apply to every device (`machines.kept_note`).
 - When a machine's settings cannot be read, show the reason (`machines.rules_unreadable`) and disable editing its rules. Never show `defaults`, or values read earlier, as if they applied. Whether the machine is reachable can still be changed.
 - When `settings` reports `error`, show it (`machines.rules_invalid`) with the value as it is, and offer to remove all of the machine's settings after confirming (`machines.rules_clear`). The dialog says that the machine then follows `defaults`, which may allow more.
@@ -287,9 +282,9 @@ The mod has three views. Read the props with `props()` or in `init(props, cx)` a
   3. If the user keeps those from `config.json`, write them with `settings --set`. Only after that succeeds, or when the user keeps the machine's own, remove the entry from `config.json`. If that last step fails, say so: the entry in `config.json` still applies, and the user can try again.
   4. When hc does not know the machine (its name is not in `machines()`), there is nowhere to move them: offer to remove them from `config.json` instead, after confirming.
 - When a machine sets a list for the first time, start from a copy of the global list, so that adding one pattern does not silently drop the global ones. After that, what the user removes stays removed.
-- Offer a way back for every value, in `config.json` or in a machine's own settings, that differs from what applies without it. A value is a switch, a number, a string or a whole list; two lists are equal when they hold the same entries, in any order. Use the "Use default" label (`common.use_default`) for this action. A value set to exactly what applies without it gets no such action: show it as the default.
-  - In `config.json`, outside `per_machine`, `local_machine` and `monitor`, the action removes the key, so its default above applies again.
-  - In a machine's own settings, it removes the key there, so the value from `defaults` applies again.
+- Offer a way back for every value. A value is a switch, a number, a string or a whole list.
+  - In `config.json`, outside `per_machine`, `local_machine` and `monitor`, show "Use default" (`common.use_default`) for a value that differs from its default above. It removes the key, so that default applies again. Two lists are equal when they hold the same entries, in any order. A value set to exactly its default gets no such action: show it as the default.
+  - In a machine's own settings, show "Follow global" (`machines.follow_defaults`) for every value set there, also when it equals the one in `defaults`. It removes the key, so the value from `defaults` applies, now and after later changes. Only this action and `machines.rules_clear` remove a key: when the user changes a value to the one in `defaults`, keep it as set on the machine.
   - Remove every object that the removal leaves empty, such as `run` or `permissions.others`. When nothing is left of a machine's own settings, write `null`.
   - Offer no such action for keys this prompt does not list.
 - Validate with the rules above before saving, and show the problem instead of saving invalid settings.
@@ -317,11 +312,12 @@ For a machine's own settings:
 
 ### Spaces
 
-In the global view's settings, show for each reachable machine the state of its hc-mcp space from `spaces.json` and `spaces()`:
+In the global view's settings, show for each reachable machine the state of its hc-mcp space, found as described under "Spaces" in the contract:
 
-- Find a recorded space in `spaces()` by its `machine` (`null` for this computer) and its id. Compare ids with any `<machine>/` prefix removed from both, so that it does not matter whether `spaces()` reports ids with that prefix. Compare tab ids the same way.
-- Recorded and open: say so, and say when its recorded tab is missing from it.
-- Not recorded, or recorded but no longer open: say that hc-mcp makes it at the next `run` on that machine, and that asking the model to open the hc-mcp panel makes it now.
+- One: it is open (`machines.space_open`).
+- More than one: hc-mcp uses only one of them. Name them, and say that asking the model to open the hc-mcp panel shows the one in use, so that the user can close the others (`machines.space_several`).
+- None, and `machines()` gives `ready` as that machine's `layout`: say that hc-mcp makes the space at the next `run` on that machine when there is none, and that asking the model to open the hc-mcp panel brings back the space and its mod tab now (`machines.space_none`).
+- None, while that `layout` is `loading`: show loading. While it is `unavailable`, or the machine is not in `machines()`: say that its spaces cannot be read now (`machines.space_unknown`), not that there is no space.
 
 ### Terminals
 
@@ -351,8 +347,8 @@ In the machine view, show that machine's own terminals, newest first.
 ### Staying current
 
 - Terminals and spaces: rely on the live data in `herdr.d.ts`.
-- `config.json`, `settings-changed`, `spaces.json` and `locales/`: wait on `watchFolder` for `~/.config/hc-mcp/`, and reload what changed (including added or edited `*.json` files under `locales/`). Reload everything each time a watch starts, and when a batch contains the folder itself. On Windows, paths may use `\` and any case, so compare them that way. If the folder does not exist yet or the watch fails, fall back to a slow timer.
-- In WSL mode, `watchFolder` can wait forever without reporting a change or failing, for the Windows hc-mcp folder as well as for Linux paths. Do not rely on it there: while a view is shown, reload `config.json`, `settings-changed`, `spaces.json` and `locales/` every 5 seconds.
+- `config.json`, `settings-changed` and `locales/`: wait on `watchFolder` for `~/.config/hc-mcp/`, and reload what changed (including added or edited `*.json` files under `locales/`). Reload everything each time a watch starts, and when a batch contains the folder itself. On Windows, paths may use `\` and any case, so compare them that way. If the folder does not exist yet or the watch fails, fall back to a slow timer.
+- In WSL mode, `watchFolder` can wait forever without reporting a change or failing, for the Windows hc-mcp folder as well as for Linux paths. Do not rely on it there: while a view is shown, reload `config.json`, `settings-changed` and `locales/` every 5 seconds.
 - Activity log: nothing reports a new entry. Run `logs` when a view that shows the log opens, and every 15 seconds while it is shown. Do not run it for a view that is not shown, except for the launcher's count.
 
 ### Icon
@@ -406,7 +402,7 @@ Provide a removal action so the user can cleanly strip hc-mcp's UI from herdr-ap
   3. Close open `hc-mcp` mod panes and tabs: for each pane in `panes()` with `mod === "hc-mcp"`, close its tab with `run("tab.close", { id: p.tab, confirmed: true })` when it is the tab's only pane (if that was the space's only tab, Herdr closes the empty space automatically; any space that still has running terminals stays open so terminals are not killed), or close only that pane with `run("pane.close", { pane: p.pane })` when the tab is split.
   4. If a persistent floating launcher window (`keep: true`) is open, close it with `closeOverlay` (track its overlay id in `shared(...)`) so Herdr clears its kept state.
   5. Close any other open `hc-mcp` overlay (such as the global overlay) with `closeOverlay`, delete `${appHome()}/mods/hc-mcp/` recursively using `readdir(..., { withFileTypes: true })`, `unlink`, and `rmdir` from `fs/promises` (`fs/promises` has no `rm`), post a `notify` toast confirming removal and noting that `~/.config/hc-mcp/` (`config.json`, `locales/`, `MOD_PROMPT.md`), the activity log and the settings each machine keeps were preserved, and close the confirmation dialog last with `closeOverlay` so the removal task is not canceled before deletion completes.
-- **What it keeps**: Never delete `~/.config/hc-mcp/` or anything inside it (such as `config.json`, `spaces.json`, `locales/` and `MOD_PROMPT.md`). The user can either rebuild the mod cleanly from `~/.config/hc-mcp/MOD_PROMPT.md` with their settings intact, or remove the hc-mcp binary and `~/.config/hc-mcp/` to uninstall completely.
+- **What it keeps**: Never delete `~/.config/hc-mcp/` or anything inside it (such as `config.json`, `locales/` and `MOD_PROMPT.md`). The user can either rebuild the mod cleanly from `~/.config/hc-mcp/MOD_PROMPT.md` with their settings intact, or remove the hc-mcp binary and `~/.config/hc-mcp/` to uninstall completely.
 
 ## Do not
 
