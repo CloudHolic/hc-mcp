@@ -71,6 +71,10 @@ func (t *tools) openFile(ctx context.Context, in fileInput, action string, allow
 		return nil, n, fmt.Errorf("path %q is not absolute; pass a full path without ~", in.Path)
 	}
 
+	if name := config.ShortName(in.Path); name != "" {
+		return nil, n, fmt.Errorf("path %q: %q looks like a Windows short name; pass the long one", in.Path, name)
+	}
+
 	if config.CoreDocs(in.Path) {
 		return nil, n, fmt.Errorf("%w: herdr-core's documents are never reachable through file tools", errDenied)
 	}

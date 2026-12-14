@@ -6,8 +6,12 @@ import (
 	"strings"
 )
 
-// shortName matches the short names that Windows gives long ones, such as HERDR-~1.
-var shortName = regexp.MustCompile(`~[0-9]`)
+var (
+	// shortName matches the 8.3 names that Windows gives long ones, such as SSH~1 for .ssh.
+	shortName = regexp.MustCompile(`^[^.]{1,6}~[0-9]{1,6}(\.[^.]{1,3})?$`)
+	// devicePrefix matches what may stand before a drive, as in \\?\C:\.
+	devicePrefix = regexp.MustCompile(`^/(?:\?/)?([a-z]:)`)
+)
 
 // IsAbs reports whether p is an absolute path in the Windows or the POSIX form,
 // judged from p itself because the OS of a remote machine is not known.
@@ -24,9 +28,15 @@ func (p Policy) DeniedBy(file string) string {
 		return ""
 	}
 
-	name := strings.Split(f.path, "/")
+	written, opened := strings.Split(f.path, "/"), openedParts(file)
 	for _, pattern := range p.DenyPaths {
-		if parts := patternParts(pattern, f.windows); parts != nil && matchParts(parts, name) {
+		if parts := patternParts(pattern, f.windows); parts != nil && matchParts(parts, written) {
+			return pattern
+		}
+
+		parts := foldedParts(pattern)
+		// Windows takes a path without a drive as one on the current drive, whichever that is.
+		if matchParts(parts, opened) || (opened[0] == "" && matchParts(parts[1:], opened[1:])) {
 			return pattern
 		}
 	}
@@ -34,22 +44,53 @@ func (p Policy) DeniedBy(file string) string {
 	return ""
 }
 
+// ShortName returns the first element of file that looks like an 8.3 name, or "" when none does.
+// Such a name hides the real one from every check, and only the machine itself could tell what it stands for.
+func ShortName(file string) string {
+	for _, part := range openedParts(file) {
+		if shortName.MatchString(part) {
+			return part
+		}
+	}
+
+	return ""
+}
+
 // CoreDocs reports whether file is the one where a herdr-core keeps its documents, the activity log among them.
-// Windows opens one file through many spellings, and the OS of a remote machine is not known,
-// so all of those spellings count for every path.
 func CoreDocs(file string) bool {
-	parts := strings.Split(path.Clean(strings.ReplaceAll(file, `\`, "/")), "/")
-	if len(parts) < 3 {
-		return false
-	}
+	parts := openedParts(file)
+	n := len(parts)
 
-	for i, part := range parts {
+	return n >= 3 && parts[n-1] == "docs.json" && parts[n-3] == "herdr-core"
+}
+
+// openedParts splits file into the names a machine may open for it. Windows also takes \ as a separator and
+// ignores a stream suffix and trailing dots and spaces; Windows and macOS ignore case.
+// The OS of a remote machine is not known, so this holds for every path.
+func openedParts(file string) []string {
+	file = path.Clean(foldCase(strings.ReplaceAll(file, `\`, "/")))
+	parts := strings.Split(devicePrefix.ReplaceAllString(file, "$1"), "/")
+
+	for i, part := range parts[1:] {
 		part, _, _ = strings.Cut(part, ":")
-		parts[i] = strings.TrimRight(part, ". ")
+		parts[i+1] = strings.TrimRight(part, ". ")
 	}
 
-	dir, name := parts[len(parts)-3], parts[len(parts)-1]
-	return strings.EqualFold(name, "docs.json") && (strings.EqualFold(dir, "herdr-core") || shortName.MatchString(dir))
+	return parts
+}
+
+// foldedParts splits pattern for a comparison with openedParts. A relative pattern matches at any depth.
+func foldedParts(pattern string) []string {
+	if d, ok := absDir(pattern); ok {
+		return strings.Split(foldCase(d.path), "/")
+	}
+
+	return strings.Split("**/"+foldCase(pattern), "/")
+}
+
+// foldCase also unites letters such as s and ſ, which lower case alone keeps apart.
+func foldCase(s string) string {
+	return strings.ToLower(strings.ToUpper(s))
 }
 
 // patternParts splits pattern for a path of the given form.
